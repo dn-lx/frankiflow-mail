@@ -44,6 +44,8 @@ export interface RecipientInputProps {
   handleRef?: Ref<RecipientInputHandle>;
   /** Extra controls at the end of the row (Cc / Bcc links). */
   trailing?: ReactNode;
+  /** Shown while there are no chips and nothing is typed. */
+  placeholder?: string;
 }
 
 function hasOpenQuoteOrAngle(text: string): boolean {
@@ -52,7 +54,7 @@ function hasOpenQuoteOrAngle(text: string): boolean {
   return text.lastIndexOf('<') > text.lastIndexOf('>');
 }
 
-export function RecipientInput({ label, value, onChange, backend, t, handleRef, trailing }: RecipientInputProps) {
+export function RecipientInput({ label, value, onChange, backend, t, handleRef, trailing, placeholder }: RecipientInputProps) {
   const [text, setText] = useState('');
   const [suggestions, setSuggestions] = useState<Contact[]>([]);
   const [open, setOpen] = useState(false);
@@ -351,6 +353,7 @@ export function RecipientInput({ label, value, onChange, backend, t, handleRef, 
             aria-describedby={invalid.length ? errorId : undefined}
             aria-invalid={invalid.length ? true : undefined}
             value={text}
+            placeholder={value.length ? undefined : placeholder}
             onChange={onInputChange}
             onPaste={onPaste}
             onKeyDown={onKeyDown}

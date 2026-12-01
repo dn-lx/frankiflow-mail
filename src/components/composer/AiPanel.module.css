@@ -1,0 +1,257 @@
+/*
+ * "Write with AI" panel: sits between Subject and the editor. Below 600px it becomes a
+ * bottom sheet pinned above the composer footer (see .panel in the media query).
+ * Motion uses the duration tokens, which are 0ms under prefers-reduced-motion.
+ */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  animation: panelIn var(--duration-base) var(--ease) both;
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-1)) 0;
+}
+
+.headerIcon {
+  flex: none;
+  color: var(--color-accent-text);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
+.prompt {
+  width: 100%;
+  min-height: 72px;
+  max-height: 200px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  line-height: var(--line-height);
+  resize: vertical;
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.prompt::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.prompt:focus,
+.prompt:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 0;
+  border-color: var(--focus-ring-color);
+}
+
+.prompt[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.prompt:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.counter {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.fieldError {
+  color: var(--color-danger);
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.alert {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-subtle);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.alert > svg {
+  flex: none;
+  color: var(--color-danger);
+}
+
+.alertText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+
+.previewLabel {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.previewSubject {
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.previewKey {
+  color: var(--color-text-secondary);
+  font-weight: normal;
+}
+
+.previewBody {
+  max-height: 220px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: var(--line-height);
+}
+
+.previewActions,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.offline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.offline > svg {
+  flex: none;
+  color: var(--color-warning);
+}
+
+.privacy {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* Phones: a bottom sheet directly above the footer (last in the scroll area, pinned to its bottom). */
+@media (max-width: 599px) {
+  .panel {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    order: 99;
+    max-height: 70dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: var(--shadow-lg);
+    animation-name: sheetIn;
+  }
+
+  .controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .previewActions > *,
+  .actions > button {
+    min-height: 44px;
+  }
+}
+
+@keyframes sheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .panel,
+  .preview {
+    border: 1px solid CanvasText;
+  }
+}

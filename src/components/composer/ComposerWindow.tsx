@@ -10,9 +10,10 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import type { Mailbox, Message, OutgoingAttachment, AttachmentMeta, Signature, Template } from '@/lib/backend/types';
-import { formatFullDate } from '@/lib/i18n';
-import { isValidEmail } from '@/lib/mail/addresses';
+import type { AiDraft, Mailbox, Message, OutgoingAttachment, AttachmentMeta, Signature, Template } from '@/lib/backend/types';
+import { AI_LANGUAGES, textToHtml as aiTextToHtml } from '@/lib/ai';
+import { describeError, formatFullDate } from '@/lib/i18n';
+import { isValidEmail, stripSubjectPrefixes } from '@/lib/mail/addresses';
 import { useApp } from '../providers/AppProvider';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -21,9 +22,31 @@ import { IconButton } from '../ui/IconButton';
 import { Menu, type MenuItem } from '../ui/Menu';
 import { Select } from '../ui/Select';
 import { Skeleton } from '../ui/Skeleton';
+import { Spinner } from '../ui/Spinner';
 import { TextField } from '../ui/TextField';
 import { useToast } from '../ui/Toast';
+import { AiPanel } from './AiPanel';
+import {
+  AI_TRANSLATE_MAX,
+  appendOwn,
+  canApplyTranslation,
+  nextSubject,
+  quotedHtml,
+  replaceOwn,
+  splitBody,
+  translationIsLossy,
+} from './ai-core.ts';
 import { cleanComposeHtml, cleanHtml, htmlKit, htmlToText, ownText } from './html';
+import {
+  MAX_FILE_BYTES,
+  MAX_FILES,
+  MAX_TOTAL_BYTES,
+  checkAttachmentLimits,
+  checkBatchLimits,
+  inlineImageStats,
+  type InlineStats,
+  type LimitProblem,
+} from './limits.ts';
 import { RecipientInput, type RecipientInputHandle } from './RecipientInput';
 import { RichEditor, type RichEditorHandle } from './RichEditor';
 import { buildSnapshot, loadDraftMessage, pickSignature, sendableMailboxes } from './snapshot';
@@ -31,11 +54,15 @@ import type { ComposeAttachment, ComposerSnapshot, Recipient, SendRequest, Windo
 import styles from './Composer.module.css';
 import './strings';
 
+export { MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES };
+
 export interface Resources {
   status: 'idle' | 'loading' | 'ready' | 'error';
   mailboxes: Mailbox[];
   signatures: Signature[];
   templates: Template[];
+  /** Optional lists that failed to load (shown as a warning with Retry, not as empty). */
+  failed?: ('signatures' | 'templates')[];
 }
 
 export interface ComposerWindowProps {
@@ -51,10 +78,6 @@ export interface ComposerWindowProps {
   onOpenDraft: (id: string) => void;
 }
 
-/** Limits from docs/v2/live-contract.md section 5 (lower than the 20 MB product limit). */
-export const MAX_FILE_BYTES = 8 * 1024 * 1024;
-export const MAX_TOTAL_BYTES = 18 * 1024 * 1024;
-export const MAX_FILES = 14;
 const AUTOSAVE_MS = 3000;
 const ATTACHMENT_WORDS = /anhang|angehängt|attached|attachment/i;
 
@@ -303,6 +326,7 @@ function ComposerForm({
   resources,
   phone,
   initial,
+  onReloadResources,
   onView,
   onClosed,
   onQueueSend,
@@ -335,6 +359,26 @@ function ComposerForm({
   const [closing, setClosing] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  /** Language code waiting for "formatting and images will be removed" to be confirmed. */
+  const [translateConfirm, setTranslateConfirm] = useState<string | null>(null);
+  /** Language code of a translation that was not applied because the text changed meanwhile. */
+  const [translateConflict, setTranslateConflict] = useState<string | null>(null);
+  const aiPanelId = useId();
+  const aiTrigger = useRef<HTMLButtonElement>(null);
+  /** Thread the AI may use as context: the replied-to message, or the quote in a reopened reply draft. */
+  const [replyContext] = useState<{ subject: string; text: string } | undefined>(() => {
+    if (!initial.inReplyToMessageId || typeof window === 'undefined') return undefined;
+    const m = entry.init.message;
+    if (m && (entry.init.mode === 'reply' || entry.init.mode === 'replyAll')) {
+      const text = m.textBody?.trim() || htmlToText(cleanHtml(m.htmlBody || ''));
+      return text ? { subject: m.subject, text } : undefined;
+    }
+    const quote = quotedHtml(initial.html, window);
+    const text = quote ? htmlToText(quote) : '';
+    return text ? { subject: stripSubjectPrefixes(initial.subject), text } : undefined;
+  });
 
   const editor = useRef<RichEditorHandle>(null);
   const toHandle = useRef<RecipientInputHandle>(null);
@@ -542,13 +586,161 @@ function ComposerForm({
     markChanged();
   };
 
+  /* ----- AI: write and translate ----- */
+
+  const currentHtml = () => editor.current?.getHtml() ?? lastHtml.current;
+
+  /** Puts new body HTML (and maybe a subject) into the composer and offers Undo. */
+  const applyBody = (nextHtml: string, subjectValue: string, message: string) => {
+    const ed = editor.current;
+    if (!ed) return;
+    const prevHtml = ed.getHtml();
+    const prevSubject = stateRef.current.subject;
+    ed.setHtml(nextHtml);
+    lastHtml.current = ed.getHtml();
+    if (subjectValue !== prevSubject) changeSubject(subjectValue);
+    markChanged();
+    toast({
+      message,
+      tone: 'success',
+      actionLabel: t('common.undo'),
+      onAction: () => {
+        if (closedRef.current || !editor.current) return;
+        editor.current.setHtml(prevHtml);
+        lastHtml.current = editor.current.getHtml();
+        if (stateRef.current.subject !== prevSubject) changeSubject(prevSubject);
+        markChanged();
+      },
+    });
+  };
+
+  const closeAi = (focus: 'trigger' | 'editor' = 'trigger') => {
+    setAiOpen(false);
+    window.requestAnimationFrame(() => {
+      if (focus === 'editor') editor.current?.focusStart();
+      else aiTrigger.current?.focus();
+    });
+  };
+
+  const applyAiDraft = (draft: AiDraft, useSubject: boolean, how: 'insert' | 'replace') => {
+    const html = aiTextToHtml(draft.text);
+    const body = how === 'insert' ? appendOwn(currentHtml(), html, window) : replaceOwn(currentHtml(), html, window);
+    const subjectValue = nextSubject(stateRef.current.subject, draft.subject, useSubject);
+    applyBody(body, subjectValue, t(how === 'insert' ? 'composer.ai.inserted' : 'composer.ai.replaced'));
+    closeAi('editor');
+  };
+
+  const languageName = (code: string) => {
+    const l = AI_LANGUAGES.find((x) => x.code === code);
+    return l ? (lang === 'de' ? l.de : l.en) : code;
+  };
+
+  /**
+   * Translates the user's own text (without signature and quote) and replaces it. The result is
+   * plain text, so a body with images or formatting asks first (`confirmed`). Edits made while the
+   * request runs win: the result is applied only if the own text is still what was sent.
+   */
+  const translateDraft = async (code: string, confirmed = false) => {
+    if (translating || !editor.current) return;
+    const own = splitBody(currentHtml(), window).own;
+    const text = htmlToText(own).trim();
+    setTranslateConflict(null);
+    if (!text) {
+      setTranslateConfirm(null);
+      toast({ message: t('composer.translate.empty') });
+      return;
+    }
+    if (text.length > AI_TRANSLATE_MAX) {
+      setTranslateConfirm(null);
+      toast({ message: describeError(lang, new Error('ai:invalid')), tone: 'error' });
+      return;
+    }
+    if (!confirmed && translationIsLossy(own, window)) {
+      setTranslateConfirm(code);
+      return;
+    }
+    setTranslateConfirm(null);
+    setTranslating(true);
+    try {
+      const result = await backend.aiTranslate({ text, targetLanguage: code });
+      if (closedRef.current || !editor.current) return;
+      if (!canApplyTranslation(own, currentHtml(), window)) {
+        // The user kept typing: keep their text and offer to translate the current version.
+        setTranslateConflict(code);
+        return;
+      }
+      applyBody(
+        replaceOwn(currentHtml(), aiTextToHtml(result.text), window),
+        stateRef.current.subject,
+        t('composer.translate.done', { language: languageName(code) }),
+      );
+    } catch (err) {
+      if (closedRef.current) return;
+      toast({
+        message: describeError(lang, err),
+        tone: 'error',
+        actionLabel: t('common.retry'),
+        onAction: () => void translateDraftRef.current(code, true),
+      });
+    } finally {
+      setTranslating(false);
+    }
+  };
+  const translateDraftRef = useRef(translateDraft);
+  translateDraftRef.current = translateDraft;
+
+  const translateItems: MenuItem[] = AI_LANGUAGES.map((l) => ({
+    id: `translate-${l.code}`,
+    label: lang === 'de' ? l.de : l.en,
+    onSelect: () => void translateDraft(l.code),
+  }));
+
   /* ----- attachments ----- */
+
+  const limitMessage = (problem: NonNullable<LimitProblem>): string => {
+    if (problem.kind === 'file') return t('composer.limit.file', { name: problem.name, max: formatSize(MAX_FILE_BYTES, lang) });
+    if (problem.kind === 'inlineFile')
+      return t('composer.limit.inlineFile', { max: formatSize(MAX_FILE_BYTES, lang), size: formatSize(problem.bytes, lang) });
+    if (problem.kind === 'count') return t('composer.limit.count', { max: MAX_FILES, count: problem.count });
+    return t('composer.limit.total', { max: formatSize(MAX_TOTAL_BYTES, lang), size: formatSize(problem.bytes, lang) });
+  };
+
+  /** Images in the text plus images of a paste that are still being read (both are sent as attachments). */
+  const inlineNow = (): InlineStats => {
+    const body = inlineImageStats(currentHtml());
+    const pending = editor.current?.pendingInline() ?? { count: 0, bytes: 0, largest: 0 };
+    return {
+      count: body.count + pending.count,
+      bytes: body.bytes + pending.bytes,
+      largest: Math.max(body.largest ?? 0, pending.largest ?? 0),
+    };
+  };
+
+  /**
+   * A paste is accepted or rejected as a whole: its files and the images to inline must fit next to
+   * the attachments (read from the ref, which addFiles updates synchronously), the images in the
+   * text and the images of earlier pastes that are still being read.
+   */
+  const canPaste = (files: File[], images: File[], pending: InlineStats): boolean => {
+    const body = inlineImageStats(currentHtml());
+    const inline = {
+      count: body.count + pending.count,
+      bytes: body.bytes + pending.bytes,
+      largest: Math.max(body.largest ?? 0, pending.largest ?? 0),
+    };
+    const named = (list: File[]) => list.map((f) => ({ filename: f.name || 'image', size: f.size }));
+    const problem = checkBatchLimits(stateRef.current.attachments, inline, named(files), named(images));
+    if (!problem) return true;
+    setAttachError(t('composer.limit.pasteRejected', { reason: limitMessage(problem) }));
+    return false;
+  };
 
   const addFiles = (files: File[]) => {
     if (!files.length) return;
     const current = stateRef.current.attachments;
-    let total = current.reduce((sum, a) => sum + a.size, 0);
-    let count = current.length;
+    const inline = inlineNow();
+    let total = current.reduce((sum, a) => sum + a.size, 0) + inline.bytes;
+    let count = current.length + inline.count;
     const accepted: ComposeAttachment[] = [];
     const errors: string[] = [];
     for (const f of files) {
@@ -690,6 +882,12 @@ function ComposerForm({
       return;
     }
     setInvalidBlocked(false);
+    // The whole set counts: files carried over from a draft or a forward, new files and images in the text.
+    const limitProblem = checkAttachmentLimits(stateRef.current.attachments, inlineNow());
+    if (limitProblem) {
+      setSendError(limitMessage(limitProblem));
+      return;
+    }
     if (!skipWarnings) {
       const warnings: string[] = [];
       if (!stateRef.current.subject.trim()) warnings.push(t('composer.warn.noSubject'));
@@ -819,7 +1017,14 @@ function ComposerForm({
   const sendDisabled = sending || offlineLive;
 
   let statusNode: ReactNode = null;
-  if (status === 'saving') statusNode = t('composer.status.saving');
+  if (translating)
+    statusNode = (
+      <span className={styles.statusBusy}>
+        <Spinner size="sm" />
+        {t('composer.translate.running')}
+      </span>
+    );
+  else if (status === 'saving') statusNode = t('composer.status.saving');
   else if (status === 'saved') statusNode = t('composer.status.saved');
   else if (status === 'error')
     statusNode = (
@@ -882,6 +1087,23 @@ function ComposerForm({
           <span>{t('composer.offline')}</span>
         </div>
       )}
+      {resources.failed && resources.failed.length > 0 && (
+        <div className={styles.notice} role="status">
+          <Icon name="alert" size={16} />
+          <span className={styles.alertText}>
+            {t(
+              resources.failed.length > 1
+                ? 'composer.resources.failedBoth'
+                : resources.failed[0] === 'signatures'
+                  ? 'composer.resources.failedSignatures'
+                  : 'composer.resources.failedTemplates',
+            )}
+          </span>
+          <Button size="sm" icon="refresh" loading={resources.status === 'loading'} onClick={onReloadResources}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      )}
       <div className={styles.scroll}>
         <div className={styles.fields}>
           <div className={styles.fieldRow}>
@@ -910,6 +1132,7 @@ function ComposerForm({
             t={t}
             handleRef={toHandle}
             trailing={showCc && showBcc ? undefined : ccLinks}
+            placeholder={t('composer.toPlaceholder')}
           />
           {showCc && (
             <RecipientInput label="Cc" value={cc} onChange={changeCc} backend={backend} t={t} handleRef={ccHandle} />
@@ -933,6 +1156,51 @@ function ComposerForm({
           </div>
         </div>
 
+        {aiOpen && (
+          <AiPanel
+            id={aiPanelId}
+            replyContext={replyContext}
+            onInsert={(draft, useSubject) => applyAiDraft(draft, useSubject, 'insert')}
+            onReplace={(draft, useSubject) => applyAiDraft(draft, useSubject, 'replace')}
+            onClose={() => closeAi('trigger')}
+          />
+        )}
+
+        {translateConfirm && (
+          <div className={styles.notice} role="alert">
+            <Icon name="alert" size={16} />
+            <span className={styles.alertText}>
+              {t('composer.translate.lossy', { language: languageName(translateConfirm) })}
+            </span>
+            <Button size="sm" onClick={() => setTranslateConfirm(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={translating || !online}
+              onClick={() => void translateDraft(translateConfirm, true)}
+            >
+              {t('composer.translate.confirm')}
+            </Button>
+          </div>
+        )}
+        {translateConflict && (
+          <div className={styles.notice} role="status">
+            <Icon name="alert" size={16} />
+            <span className={styles.alertText}>{t('composer.translate.changed')}</span>
+            <Button
+              size="sm"
+              icon="refresh"
+              disabled={translating || !online}
+              onClick={() => void translateDraft(translateConflict)}
+            >
+              {t('common.retry')}
+            </Button>
+            <IconButton icon="x" size="sm" label={t('common.close')} onClick={() => setTranslateConflict(null)} />
+          </div>
+        )}
+
         <RichEditor
           handleRef={editor}
           initialHtml={initial.html}
@@ -940,6 +1208,7 @@ function ComposerForm({
           placeholder={t('composer.bodyPlaceholder')}
           onInput={onEditorInput}
           onFiles={addFiles}
+          canPaste={canPaste}
           t={t}
         />
 
@@ -1007,6 +1276,22 @@ function ComposerForm({
           />
         </div>
         <IconButton icon="paperclip" label={t('composer.attach.add')} onClick={() => fileInput.current?.click()} />
+        <IconButton
+          ref={aiTrigger}
+          icon="sparkle"
+          label={t('composer.ai.open')}
+          aria-expanded={aiOpen}
+          aria-controls={aiOpen ? aiPanelId : undefined}
+          onClick={() => (aiOpen ? closeAi('trigger') : setAiOpen(true))}
+        />
+        <Menu
+          label={t('composer.translate')}
+          icon="translate"
+          items={translateItems}
+          placement="top"
+          align="start"
+          disabled={translating || !online}
+        />
         <input
           ref={fileInput}
           type="file"

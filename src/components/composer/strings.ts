@@ -214,4 +214,116 @@ registerStrings({
     de: 'Es können höchstens {max} Entwürfe gleichzeitig offen sein. Schließe zuerst einen.',
     en: 'At most {max} drafts can be open at once. Close one first.',
   },
+  'composer.sent.warning.sent-status': {
+    de: 'Nachricht gesendet, aber sie konnte noch nicht in „Gesendet“ abgelegt werden.',
+    en: 'Message sent, but it could not be filed in Sent yet.',
+  },
+  'composer.sent.warning.cleanup': {
+    de: 'Nachricht gesendet, aber der Entwurf konnte nicht aus „Entwürfe“ entfernt werden.',
+    en: 'Message sent, but the draft could not be removed from Drafts.',
+  },
+  'composer.sent.warning': {
+    de: 'Nachricht gesendet, aber nicht alle Nacharbeiten sind gelungen.',
+    en: 'Message sent, but some follow-up steps failed.',
+  },
+
+  // Recipients placeholder
+  'composer.toPlaceholder': { de: 'Empfänger hinzufügen', en: 'Add recipients' },
+
+  // Limits (attachments plus images in the text)
+  'composer.limit.file': {
+    de: '„{name}“ ist größer als {max}. Entferne die Datei, um zu senden.',
+    en: '“{name}” is larger than {max}. Remove it to send.',
+  },
+  'composer.limit.count': {
+    de: 'Zu viele Anhänge: höchstens {max} Dateien inklusive Bilder im Text (jetzt {count}).',
+    en: 'Too many attachments: at most {max} files, including images in the text ({count} now).',
+  },
+  'composer.limit.total': {
+    de: 'Anhänge zu groß: zusammen höchstens {max} inklusive Bilder im Text (jetzt {size}).',
+    en: 'Attachments too large: at most {max} in total, including images in the text ({size} now).',
+  },
+  'composer.limit.inlineFile': {
+    de: 'Ein Bild im Text ist größer als {max} ({size}). Entferne es, um zu senden.',
+    en: 'An image in the text is larger than {max} ({size}). Remove it to send.',
+  },
+  'composer.limit.pasteRejected': {
+    de: 'Nichts wurde eingefügt. {reason}',
+    en: 'Nothing was pasted. {reason}',
+  },
+
+  // Write with AI
+  'composer.ai.open': { de: 'Mit KI schreiben', en: 'Write with AI' },
+  'composer.ai.close': { de: 'KI-Bereich schließen', en: 'Close AI panel' },
+  'composer.ai.title': { de: 'Mit KI schreiben', en: 'Write with AI' },
+  'composer.ai.prompt': { de: 'Was soll die E-Mail sagen?', en: 'What should the email say?' },
+  'composer.ai.promptPlaceholder': {
+    de: 'z. B. Angebot für die wöchentliche Büroreinigung anfragen, 300 m²',
+    en: 'e.g. Ask for a quote for weekly office cleaning, 300 m²',
+  },
+  'composer.ai.counter': { de: '{count} von {max} Zeichen', en: '{count} of {max} characters' },
+  'composer.ai.tone': { de: 'Ton', en: 'Tone' },
+  'composer.ai.tone.neutral': { de: 'Neutral', en: 'Neutral' },
+  'composer.ai.tone.formal': { de: 'Förmlich', en: 'Formal' },
+  'composer.ai.tone.friendly': { de: 'Freundlich', en: 'Friendly' },
+  'composer.ai.tone.concise': { de: 'Knapp', en: 'Concise' },
+  'composer.ai.length': { de: 'Länge', en: 'Length' },
+  'composer.ai.length.short': { de: 'Kurz', en: 'Short' },
+  'composer.ai.length.medium': { de: 'Mittel', en: 'Medium' },
+  'composer.ai.length.long': { de: 'Lang', en: 'Long' },
+  'composer.ai.language': { de: 'Sprache', en: 'Language' },
+  'composer.ai.useContext': { de: 'Unterhaltung als Kontext nutzen', en: 'Use the conversation as context' },
+  'composer.ai.generate': { de: 'Erstellen', en: 'Generate' },
+  'composer.ai.generateHint': { de: 'Erstellen (Strg/⌘ + Enter)', en: 'Generate (Ctrl/⌘ + Enter)' },
+  'composer.ai.stop': { de: 'Stopp', en: 'Stop' },
+  'composer.ai.generating': { de: 'Entwurf wird erstellt…', en: 'Writing a draft…' },
+  'composer.ai.stopped': { de: 'Abgebrochen.', en: 'Stopped.' },
+  'composer.ai.promptRequired': { de: 'Bitte beschreibe, was die E-Mail sagen soll.', en: 'Please describe what the email should say.' },
+  'composer.ai.offline': {
+    de: 'Offline: Schreiben mit KI braucht eine Internetverbindung.',
+    en: 'Offline: writing with AI needs an internet connection.',
+  },
+  'composer.ai.privacy': {
+    de: 'Dein Prompt und, falls aktiviert, die Unterhaltung werden an Google Gemini gesendet, um einen Entwurf zu erstellen. FrankiFlow Mail speichert nichts davon.',
+    en: 'Your prompt and, if enabled, the conversation are sent to Google Gemini to generate a draft. Nothing is stored by FrankiFlow Mail.',
+  },
+  'composer.ai.preview': { de: 'Vorschlag', en: 'Suggestion' },
+  'composer.ai.previewSubject': { de: 'Betreff', en: 'Subject' },
+  'composer.ai.insert': { de: 'Einfügen', en: 'Insert' },
+  'composer.ai.replace': { de: 'Ersetzen', en: 'Replace' },
+  'composer.ai.useSubject': { de: 'Betreff übernehmen', en: 'Use subject' },
+  'composer.ai.regenerate': { de: 'Neu erstellen', en: 'Regenerate' },
+  'composer.ai.discard': { de: 'Verwerfen', en: 'Discard' },
+  'composer.ai.inserted': { de: 'KI-Text eingefügt', en: 'AI text inserted' },
+  'composer.ai.replaced': { de: 'Text durch KI-Entwurf ersetzt', en: 'Text replaced with the AI draft' },
+
+  // Translate draft
+  'composer.translate': { de: 'Entwurf übersetzen', en: 'Translate draft' },
+  'composer.translate.to': { de: 'Übersetzen: {language}', en: 'Translate: {language}' },
+  'composer.translate.running': { de: 'Entwurf wird übersetzt…', en: 'Translating draft…' },
+  'composer.translate.done': { de: 'Entwurf übersetzt ({language})', en: 'Draft translated ({language})' },
+  'composer.translate.empty': { de: 'Es gibt noch keinen Text zum Übersetzen.', en: 'There is no text to translate yet.' },
+  'composer.translate.lossy': {
+    de: 'Die Übersetzung ({language}) kommt als reiner Text zurück: Formatierung und Bilder im Text werden entfernt.',
+    en: 'The translation ({language}) comes back as plain text: formatting and images in the text will be removed.',
+  },
+  'composer.translate.confirm': { de: 'Trotzdem übersetzen', en: 'Translate anyway' },
+  'composer.translate.changed': {
+    de: 'Der Text wurde während der Übersetzung geändert. Deine Änderungen wurden behalten.',
+    en: 'The text changed while it was being translated. Your edits were kept.',
+  },
+
+  // Optional lists that failed to load
+  'composer.resources.failedSignatures': {
+    de: 'Signaturen konnten nicht geladen werden.',
+    en: 'Signatures could not be loaded.',
+  },
+  'composer.resources.failedTemplates': {
+    de: 'Vorlagen konnten nicht geladen werden.',
+    en: 'Templates could not be loaded.',
+  },
+  'composer.resources.failedBoth': {
+    de: 'Signaturen und Vorlagen konnten nicht geladen werden.',
+    en: 'Signatures and templates could not be loaded.',
+  },
 });

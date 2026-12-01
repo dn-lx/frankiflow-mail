@@ -221,6 +221,7 @@
 
 .fieldLabel {
   flex: none;
+  align-self: center;
   width: 56px;
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
@@ -668,6 +669,13 @@
 
 .footer > .status {
   flex: 1 1 auto;
+}
+
+.statusBusy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
 }
 
 .statusRetry {

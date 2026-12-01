@@ -22,15 +22,20 @@ import './strings';
 
 export interface ComposerApi {
   open: (init?: ComposeInit) => void;
+  /**
+   * Subscribes to confirmed sends (also those with a housekeeping warning), for example to reload
+   * the folder counts so the sent draft leaves the Drafts count at once. Returns unsubscribe.
+   */
+  onSent: (listener: () => void) => () => void;
 }
 
 const MAX_WINDOWS = 3;
 
 const ComposerContext = createContext<ComposerApi | null>(null);
 
-const noop: ComposerApi = { open: () => undefined };
+const noop: ComposerApi = { open: () => undefined, onSent: () => () => undefined };
 
-/** `{ open(init?) }`. Outside a ComposerProvider it does nothing. */
+/** `{ open(init?), onSent(listener) }`. Outside a ComposerProvider it does nothing. */
 export function useComposer(): ComposerApi {
   return useContext(ComposerContext) ?? noop;
 }
@@ -92,6 +97,14 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
   const draftIds = useRef(new Map<string, string>());
   const dirtyKeys = useRef(new Set<string>());
   const pending = useRef(new Map<string, PendingSend>());
+  const sentListeners = useRef(new Set<() => void>());
+
+  const onSent = useCallback((listener: () => void) => {
+    sentListeners.current.add(listener);
+    return () => {
+      sentListeners.current.delete(listener);
+    };
+  }, []);
 
   // Latest values for stable callbacks.
   const live = useRef({ t, lang, settings, compact, toast, backend });
@@ -107,12 +120,20 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
   const loadResources = useCallback(async () => {
     setResources((r) => ({ ...r, status: 'loading' }));
     try {
+      // Signatures and templates are optional: a failure is shown as a warning with Retry,
+      // not treated as "there are none".
       const [mailboxes, signatures, templates] = await Promise.all([
         backend.listMailboxes(),
-        backend.listSignatures().catch(() => []),
-        backend.listTemplates().catch(() => []),
+        backend.listSignatures().then((list) => ({ ok: true as const, list }), () => ({ ok: false as const, list: [] })),
+        backend.listTemplates().then((list) => ({ ok: true as const, list }), () => ({ ok: false as const, list: [] })),
       ]);
-      setResources({ status: 'ready', mailboxes, signatures, templates });
+      setResources({
+        status: 'ready',
+        mailboxes,
+        signatures: signatures.list,
+        templates: templates.list,
+        failed: [...(signatures.ok ? [] : ['signatures' as const]), ...(templates.ok ? [] : ['templates' as const])],
+      });
     } catch {
       setResources((r) => ({ ...r, status: 'error' }));
     }
@@ -237,6 +258,13 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
     return tr('composer.send.failed');
   }, []);
 
+  const sendWarningMessage = useCallback((warning: string): string => {
+    const { t: tr } = live.current;
+    if (warning === 'send:sent-status') return tr('composer.sent.warning.sent-status');
+    if (warning === 'send:cleanup') return tr('composer.sent.warning.cleanup');
+    return tr('composer.sent.warning');
+  }, []);
+
   const fire = useCallback(
     async (key: string) => {
       const entry = pending.current.get(key);
@@ -254,12 +282,27 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
       notify.dismiss(entry.toastId);
       const scheduledAt = entry.request.draft.scheduledAt;
       if (result.ok) {
+        // The backend deleted the saved draft after the confirmed send: forget it locally and tell
+        // subscribers (the shell reloads the Drafts count), also when a cleanup warning follows.
+        const sentDraftId = entry.request.draft.id ?? entry.request.snapshot.draftId;
+        if (sentDraftId) {
+          for (const [k, id] of draftIds.current) if (id === sentDraftId) draftIds.current.delete(k);
+        }
+        for (const listener of sentListeners.current) {
+          try {
+            listener();
+          } catch {
+            // A failing subscriber must not hide the sent notice.
+          }
+        }
         notify({
           message: scheduledAt
             ? tr('composer.sent.scheduled', { when: formatFullDate(scheduledAt, lg) })
             : tr('composer.sent.ok'),
           tone: 'success',
         });
+        // Delivery is confirmed; a housekeeping problem is a notice, never an error or a reason to resend.
+        if (result.warning) notify({ message: sendWarningMessage(result.warning), duration: 10000 });
       } else if (result.error === 'send:unconfirmed') {
         // Never resend automatically; the user must check Sent first.
         notify({ message: tr('composer.send.unconfirmed'), tone: 'error', duration: 0 });
@@ -269,7 +312,7 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
         reopen(entry.request, message);
       }
     },
-    [reopen, sendErrorMessage],
+    [reopen, sendErrorMessage, sendWarningMessage],
   );
 
   const undo = useCallback(
@@ -346,7 +389,7 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
     };
   }, [phone, windows.length]);
 
-  const api = useMemo<ComposerApi>(() => ({ open }), [open]);
+  const api = useMemo<ComposerApi>(() => ({ open, onSent }), [open, onSent]);
   const expanded = !phone && windows.some((w) => w.view === 'expanded');
   const dockStyle =
     !phone && dockMaxWidth !== null

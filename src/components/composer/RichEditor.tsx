@@ -16,6 +16,7 @@ import { Dialog } from '../ui/Dialog';
 import { Icon, type IconName } from '../ui/Icon';
 import { TextField } from '../ui/TextField';
 import { cleanPastedHtml, escapeHtml, normalizeLink, signatureInner, textToHtml } from './html';
+import { INLINE_IMAGE_LIMIT, type InlineStats } from './limits.ts';
 import styles from './Composer.module.css';
 
 export interface RichEditorHandle {
@@ -26,6 +27,10 @@ export interface RichEditorHandle {
   insertHtml(html: string): void;
   /** Focuses the editor with the caret in the user's own text, above signature and quote. */
   focusStart(): void;
+  /** Replaces the whole content (already sanitized HTML). Does not call onInput. */
+  setHtml(html: string): void;
+  /** Pasted images that are still being read and will be inlined shortly (count and bytes). */
+  pendingInline(): InlineStats;
 }
 
 export interface RichEditorProps {
@@ -36,7 +41,13 @@ export interface RichEditorProps {
   onInput: () => void;
   /** Image files pasted that are too big to inline, or other pasted files. */
   onFiles: (files: File[]) => void;
-  t: (key: string, vars?: Record<string, string | number>) => string;
+  /**
+   * Asked once per paste with every pasted file: `files` become attachments, `images` are inlined
+   * (they count toward the attachment limits too), `pending` are images of earlier pastes that are
+   * still being read. False rejects the whole paste: nothing is attached or inserted.
+   */
+  canPaste?: (files: File[], images: File[], pending: InlineStats) => boolean;
+  t:(key: string, vars?: Record<string, string | number>) => string;
   handleRef?: Ref<RichEditorHandle>;
 }
 
@@ -51,8 +62,6 @@ interface ToolButton {
 }
 
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-
-const INLINE_IMAGE_LIMIT = 1.5 * 1024 * 1024;
 
 const TOOLS: ToolButton[] = [
   { id: 'bold', icon: 'bold', labelKey: 'composer.tool.bold', shortcut: 'B', command: 'bold' },
@@ -124,8 +133,10 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
-export function RichEditor({ initialHtml, label, placeholder, onInput, onFiles, t, handleRef }: RichEditorProps) {
+export function RichEditor({ initialHtml, label, placeholder, onInput, onFiles, canPaste, t, handleRef }: RichEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
+  /** Images being read from a paste, not in the body yet. */
+  const pendingReads = useRef<InlineStats>({ count: 0, bytes: 0, largest: 0 });
   const lastRange = useRef<Range | null>(null);
   const [active, setActive] = useState<ActiveState>({});
   const [focused, setFocused] = useState(false);
@@ -318,6 +329,7 @@ export function RichEditor({ initialHtml, label, placeholder, onInput, onFiles, 
     () => ({
       // The placeholder attribute is display-only; keep it out of saved HTML.
       getHtml: () => (editorRef.current?.innerHTML ?? '').replace(/\sdata-ff-placeholder="[^"]*"/g, ''),
+      pendingInline: () => ({ ...pendingReads.current }),
       setSignature: (signatureHtml) => {
         const block = editorRef.current?.querySelector('[data-ff-signature]');
         if (block) block.innerHTML = signatureInner(signatureHtml);
@@ -333,6 +345,13 @@ export function RichEditor({ initialHtml, label, placeholder, onInput, onFiles, 
         const node = sel && sel.rangeCount ? sel.anchorNode : null;
         const block = node instanceof Element ? node : node?.parentElement;
         block?.scrollIntoView?.({ block: 'nearest' });
+      },
+      setHtml: (html) => {
+        const el = editorRef.current;
+        if (!el) return;
+        el.innerHTML = html || '<p><br></p>';
+        lastRange.current = null;
+        syncOwnArea(true);
       },
     }),
     [],
@@ -447,16 +466,33 @@ export function RichEditor({ initialHtml, label, placeholder, onInput, onFiles, 
       e.preventDefault();
       const small = files.filter((f) => f.type.startsWith('image/') && f.size <= INLINE_IMAGE_LIMIT && /png|jpe?g|gif|webp/i.test(f.type));
       const rest = files.filter((f) => !small.includes(f));
+      // One decision for the whole paste, before anything is attached or inserted.
+      if (canPaste && !canPaste(rest, small, { ...pendingReads.current })) return;
       if (rest.length) onFiles(rest);
+      if (!small.length) return;
       const sel = document.getSelection();
       if (sel && sel.rangeCount) lastRange.current = sel.getRangeAt(0).cloneRange();
-      void Promise.all(small.map(readFileAsDataUrl)).then((urls) => {
-        const imgs = urls
-          .filter((u) => u.startsWith('data:image/'))
-          .map((u) => `<img src="${escapeHtml(u)}" alt="">`)
-          .join('');
-        if (imgs) insertHtml(cleanPastedHtml(imgs));
-      }).catch(() => undefined);
+      const bytes = small.reduce((sum, f) => sum + f.size, 0);
+      const pending = pendingReads.current;
+      pendingReads.current = {
+        count: pending.count + small.length,
+        bytes: pending.bytes + bytes,
+        largest: Math.max(pending.largest ?? 0, ...small.map((f) => f.size)),
+      };
+      void Promise.all(small.map(readFileAsDataUrl))
+        .then((urls) => {
+          const imgs = urls
+            .filter((u) => u.startsWith('data:image/'))
+            .map((u) => `<img src="${escapeHtml(u)}" alt="">`)
+            .join('');
+          if (imgs) insertHtml(cleanPastedHtml(imgs));
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          const now = pendingReads.current;
+          const count = Math.max(0, now.count - small.length);
+          pendingReads.current = { count, bytes: Math.max(0, now.bytes - bytes), largest: count ? now.largest : 0 };
+        });
       return;
     }
     e.preventDefault();
