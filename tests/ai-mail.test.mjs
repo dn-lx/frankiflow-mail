@@ -444,7 +444,7 @@ test("missing API key does not consume a rate-limit slot", async () => {
 
 test("translate format html asks the model to keep tags and image tokens", () => {
   const html = buildTranslatePayload({ text: "<p>Hola</p>", targetLanguage: "en", format: "html" });
-  assert.match(html.contents[0].parts[0].text, /The email is HTML\..*\[\[ff-img-0\]\]/);
+  assert.match(html.contents[0].parts[0].text, /The email is HTML\..*\[\[ff-img-k3x9-0\]\]/);
   const plain = buildTranslatePayload({ text: "Hola", targetLanguage: "en" });
   assert.doesNotMatch(plain.contents[0].parts[0].text, /The email is HTML/);
 });
