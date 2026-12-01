@@ -61,7 +61,7 @@ function renderLineWithLinks(line: string, keyPrefix: string): ReactNode[] {
       <a
         key={`${keyPrefix}-${match.index}`}
         href={href}
-        target="_blank"
+        target={href.toLowerCase().startsWith('mailto:') ? undefined : '_blank'}
         rel="noopener noreferrer"
         className={styles.link}
       >

@@ -171,7 +171,7 @@ function parseAttrPx(raw: string | null): number | null {
  * with their explicit dimensions or a 200px default) × 1.25 safety factor,
  * clamped between 120px and 80vh, while keeping the iframe internally scrollable.
  */
-function estimateContentHeight(html: string, containerWidth: number): number {
+function estimateContentHeight(html: string, containerWidth: number, quotesFolded: boolean): number {
   const contentWidth = Math.max(160, containerWidth - 32);
   const charsPerLine = Math.max(18, Math.floor(contentWidth / 7.5));
 
@@ -179,10 +179,13 @@ function estimateContentHeight(html: string, containerWidth: number): number {
     try {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       for (const s of Array.from(doc.body.querySelectorAll('style'))) s.remove();
-      for (const d of Array.from(doc.body.querySelectorAll('details.ff-quote'))) {
-        const summary = d.querySelector('summary');
-        d.textContent = '';
-        if (summary) d.appendChild(summary);
+      if (quotesFolded) {
+        // A closed <details> only renders its summary.
+        for (const d of Array.from(doc.body.querySelectorAll('details.ff-quote'))) {
+          const summary = d.querySelector('summary');
+          d.textContent = '';
+          if (summary) d.appendChild(summary);
+        }
       }
 
       const textLen = (doc.body.textContent ?? '').replace(/\s+/g, ' ').trim().length;
@@ -220,9 +223,10 @@ function estimateContentHeight(html: string, containerWidth: number): number {
     }
   }
 
-  const withoutStyle = html
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
-    .replace(/<details\b[^>]*class="ff-quote"[^>]*>[\s\S]*?<\/details>/gi, '<details></details>');
+  let withoutStyle = html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+  if (quotesFolded) {
+    withoutStyle = withoutStyle.replace(/<details\b[^>]*class="ff-quote"[^>]*>[\s\S]*?<\/details>/gi, '<details></details>');
+  }
   const textLen = withoutStyle.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length;
   const blockCount = (
     withoutStyle.match(/<(br|p|div|li|h[1-6]|blockquote|pre|hr|section|article|details)\b/gi) ?? []
@@ -257,6 +261,9 @@ export function SafeHtmlFrame({ html, title, allowRemoteImages = false }: SafeHt
   const [containerWidth, setContainerWidth] = useState(600);
   const [viewportHeight, setViewportHeight] = useState(800);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => setExpanded(false), [html]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -287,25 +294,53 @@ export function SafeHtmlFrame({ html, title, allowRemoteImages = false }: SafeHt
     () => buildSrcDoc(foldedHtml, allowRemoteImages, settings.theme),
     [foldedHtml, allowRemoteImages, settings.theme],
   );
-  const rawEstimate = useMemo(
-    () => estimateContentHeight(foldedHtml, containerWidth),
+  const hasQuotes = /<details\b[^>]*class="ff-quote"/i.test(foldedHtml);
+  // Height with every quote closed (what the frame shows first).
+  const foldedEstimate = useMemo(
+    () => estimateContentHeight(foldedHtml, containerWidth, true),
     // Recompute when images are allowed as requested, as well as on content or width changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [foldedHtml, containerWidth, allowRemoteImages],
   );
+  // Height with the quotes open; only differs when there are folded quotes.
+  const openEstimate = useMemo(
+    () => (hasQuotes ? estimateContentHeight(foldedHtml, containerWidth, false) : foldedEstimate),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hasQuotes, foldedHtml, containerWidth, allowRemoteImages, foldedEstimate],
+  );
+
+  // The sandbox has no scripts and no same origin, so the parent can neither read the
+  // document height nor see the <details> toggle. The closest signal is focus moving
+  // into the frame (a click on the quote toggle does that): then grow the frame to the
+  // quotes-open estimate. The expand control stays available to switch back.
+  useEffect(() => {
+    if (!hasQuotes || typeof window === 'undefined') return;
+    const onBlur = () => {
+      window.setTimeout(() => {
+        if (iframeRef.current && document.activeElement === iframeRef.current) setExpanded(true);
+      }, 0);
+    };
+    window.addEventListener('blur', onBlur);
+    return () => window.removeEventListener('blur', onBlur);
+  }, [hasQuotes]);
 
   const minHeight = 120;
   const maxCompactHeight = Math.max(minHeight, Math.round(viewportHeight * 0.8));
   const maxExpandedHeight = Math.max(maxCompactHeight, Math.round(viewportHeight * 4));
-  const hitsClamp = rawEstimate > maxCompactHeight;
-  const compactHeight = Math.max(minHeight, Math.min(maxCompactHeight, rawEstimate));
-  const expandedHeight = Math.min(Math.round(rawEstimate * 2), maxExpandedHeight);
-  const height = expanded && hitsClamp ? expandedHeight : compactHeight;
+  const hitsClamp = foldedEstimate > maxCompactHeight;
+  const compactHeight = Math.max(minHeight, Math.min(maxCompactHeight, foldedEstimate));
+  const expandedHeight = Math.max(
+    compactHeight,
+    Math.min(hasQuotes ? openEstimate : Math.round(foldedEstimate * 2), maxExpandedHeight),
+  );
+  const canExpand = hitsClamp || (hasQuotes && expandedHeight > compactHeight);
+  const height = expanded && canExpand ? expandedHeight : compactHeight;
 
   return (
     <div className={styles.wrapper} ref={wrapperRef}>
       <div className={styles.paper}>
         <iframe
+          ref={iframeRef}
           className={styles.frame}
           title={title ?? t('reader.frameTitle')}
           sandbox={MESSAGE_FRAME_SANDBOX}
@@ -313,7 +348,7 @@ export function SafeHtmlFrame({ html, title, allowRemoteImages = false }: SafeHt
           style={{ height: `${height}px` }}
         />
       </div>
-      {hitsClamp && (
+      {canExpand && (
         <div className={styles.controls}>
           <Button
             variant="ghost"

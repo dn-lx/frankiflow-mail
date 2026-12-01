@@ -17,6 +17,8 @@ export function openPrintView(
   lang: Lang,
   t: (key: string, vars?: TranslateVars) => string,
   allowRemoteImages: boolean,
+  allowedMessageIds: ReadonlySet<string>,
+  onError: () => void,
 ): boolean {
   if (typeof document === 'undefined') return false;
 
@@ -25,7 +27,7 @@ export function openPrintView(
       const sender = m.from.name ? `${m.from.name} <${m.from.address}>` : m.from.address;
       const date = formatFullDate(m.receivedAt ?? m.sentAt ?? m.createdAt, lang);
       const body = m.htmlBody?.trim()
-        ? sanitizeEmailHtml(m.htmlBody, { allowRemoteImages }).html
+        ? sanitizeEmailHtml(m.htmlBody, { allowRemoteImages: allowRemoteImages || allowedMessageIds.has(m.id) }).html
         : `<pre style="white-space:pre-wrap;font-family:inherit;margin:0">${escapeHtml(m.textBody || '')}</pre>`;
       return `
         <article class="msg">
@@ -33,6 +35,7 @@ export function openPrintView(
             <div><strong>${escapeHtml(t('reader.print.from'))}</strong> ${escapeHtml(sender)}</div>
             ${m.to.length ? `<div><strong>${escapeHtml(t('reader.toFull'))}</strong> ${escapeHtml(m.to.join(', '))}</div>` : ''}
             ${m.cc.length ? `<div><strong>${escapeHtml(t('reader.ccPrefix'))}</strong> ${escapeHtml(m.cc.join(', '))}</div>` : ''}
+            ${m.bcc.length ? `<div><strong>${escapeHtml(t('reader.bccPrefix'))}</strong> ${escapeHtml(m.bcc.join(', '))}</div>` : ''}
             <div><strong>${escapeHtml(t('reader.print.date'))}</strong> ${escapeHtml(date)}</div>
           </header>
           <div class="msg-body">${body}</div>
@@ -44,7 +47,7 @@ export function openPrintView(
   const html = `<!doctype html>
 <html lang="${lang}">
 <head>
-${cspMetaTag(allowRemoteImages)}
+${cspMetaTag(allowRemoteImages || allowedMessageIds.size > 0)}
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <title>${escapeHtml(subject || t('reader.noSubject'))}</title>
@@ -94,6 +97,7 @@ ${cspMetaTag(allowRemoteImages)}
       const win = iframe.contentWindow;
       if (!win) {
         cleanup();
+        onError();
         return;
       }
       try {
@@ -102,6 +106,7 @@ ${cspMetaTag(allowRemoteImages)}
         win.print();
       } catch {
         cleanup();
+        onError();
         return;
       }
       // Fallback for browsers that never fire afterprint on the frame.

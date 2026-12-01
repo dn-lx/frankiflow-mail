@@ -2,7 +2,11 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  overflow: hidden;
+}
+
+/* Focus lands on the card after expanding a single message (no collapse toggle). */
+.card:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .collapsedRow {
@@ -295,6 +299,39 @@
   font-size: var(--font-size-xs);
 }
 
+.translateBar,
+.translationHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.translateBar {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.translation {
+  margin: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.translationNote {
+  margin: var(--space-2) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.translationError {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-danger-subtle);
+}
+
 .body {
   padding: var(--space-4);
   min-width: 0;
@@ -419,7 +456,15 @@
   }
 
   .collapsedSender {
-    max-width: 110px;
+    flex: 1 1 auto;
+    max-width: none;
+  }
+
+  .collapsedRow > :first-child,
+  .collapsedPreview,
+  .collapsedAttach,
+  .collapsedChevron {
+    display: none;
   }
 
   .header {
@@ -432,6 +477,13 @@
 
   .privacyBar {
     padding: var(--space-2) var(--space-3);
+  }
+
+  .translateBar :global(button),
+  .translationHeader button,
+  .translationError button {
+    min-height: 44px;
+    min-width: 44px;
   }
 
   .privacyLink,

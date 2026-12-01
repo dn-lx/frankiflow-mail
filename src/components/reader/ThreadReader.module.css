@@ -29,6 +29,46 @@
   min-width: 0;
 }
 
+.divider {
+  width: 1px;
+  height: 24px;
+  background: var(--color-border);
+  flex: 0 0 auto;
+}
+
+.toolbar :global(button[title]) {
+  position: relative;
+}
+
+.toolbar :global(button[title]:hover)::after,
+.toolbar :global(button[title]:focus-visible)::after {
+  content: attr(title);
+  position: absolute;
+  z-index: var(--z-tooltip);
+  top: calc(100% + var(--space-1));
+  left: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.toolbarGroup:last-child :global(button[title])::after {
+  left: auto;
+  right: 0;
+}
+
+.earlier {
+  min-height: 44px;
+  color: var(--color-accent-text);
+  text-align: left;
+  padding: var(--space-2) var(--space-4);
+}
+
 .scrollBody {
   flex: 1 1 auto;
   overflow-y: auto;
@@ -174,7 +214,7 @@
     min-height: 48px;
     min-width: 0;
     padding: 4px 2px;
-    border: 1px solid var(--color-border);
+    border: 0;
     border-radius: var(--radius-sm);
     background: var(--color-surface);
     color: var(--color-text);

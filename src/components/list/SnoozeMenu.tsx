@@ -3,10 +3,13 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button, Dialog, Menu, type MenuItem } from '@/components/ui';
+import { buildSnoozeOptions } from '@/components/reader/reader-logic';
 import { fromLocalInputValue, snoozePresets, toLocalInputValue } from '@/lib/mail/threads';
-import type { Lang } from '@/lib/i18n';
+import { registerStrings } from '@/lib/i18n';
 import formStyles from '@/components/ui/Form.module.css';
 import './strings';
+
+registerStrings({ 'snooze.weekend': { de: 'Dieses Wochenende · {time}', en: 'This weekend · {time}' } });
 
 export interface SnoozeMenuProps {
   /** Called with the ISO timestamp to snooze until. */
@@ -20,38 +23,19 @@ export interface SnoozeMenuProps {
   className?: string;
 }
 
-function timeOf(d: Date, lang: Lang): string {
-  return new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit' }).format(d);
-}
+export { buildSnoozeOptions, type SnoozeOption } from '@/components/reader/reader-logic';
 
-/** Snooze picker: later today, tomorrow 08:00, next Monday 08:00, or a custom date and time. */
+/** Snooze picker: later today, tomorrow 08:00, this weekend, next Monday 08:00, or a custom date and time. */
 export function SnoozeMenu({ onPick, label, size = 'md', align = 'end', placement, disabled, className }: SnoozeMenuProps) {
   const { t, lang } = useApp();
   const [customOpen, setCustomOpen] = useState(false);
   // Recomputed on every render; the menu re-renders when opened, so presets stay current.
-  const presets = snoozePresets(new Date());
-
-  const items: MenuItem[] = [];
-  if (presets.laterToday) {
-    const d = presets.laterToday;
-    items.push({ id: 'later', icon: 'clock', label: t('snooze.laterToday', { time: timeOf(d, lang) }), onSelect: () => onPick(d.toISOString()) });
-  }
-  items.push(
-    {
-      id: 'tomorrow',
-      icon: 'sun',
-      label: t('snooze.tomorrow', { time: timeOf(presets.tomorrow, lang) }),
-      onSelect: () => onPick(presets.tomorrow.toISOString()),
-    },
-    {
-      id: 'monday',
-      icon: 'alarm',
-      label: t('snooze.nextMonday', { time: timeOf(presets.nextMonday, lang) }),
-      onSelect: () => onPick(presets.nextMonday.toISOString()),
-    },
-    { id: 'sep', separator: true },
-    { id: 'custom', icon: 'edit', label: t('snooze.custom'), onSelect: () => setCustomOpen(true) },
-  );
+  const items: MenuItem[] = buildSnoozeOptions(t, lang, new Date()).map<MenuItem>((option) => ({
+    id: option.id,
+    label: option.label,
+    icon: option.date ? 'alarm' : 'edit',
+    onSelect: () => option.date ? onPick(option.date.toISOString()) : setCustomOpen(true),
+  }));
 
   return (
     <>
@@ -78,7 +62,7 @@ export function SnoozeMenu({ onPick, label, size = 'md', align = 'end', placemen
   );
 }
 
-function CustomSnoozeDialog({ onClose, onPick }: { onClose: () => void; onPick: (iso: string) => void }) {
+export function CustomSnoozeDialog({ onClose, onPick }: { onClose: () => void; onPick: (iso: string) => void }) {
   const { t } = useApp();
   const formId = useId();
   const inputId = useId();

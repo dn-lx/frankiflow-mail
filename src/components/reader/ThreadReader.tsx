@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useComposer } from '@/components/composer';
-import { SnoozeMenu } from '@/components/list/SnoozeMenu';
+import { SnoozeMenu, buildSnoozeOptions, CustomSnoozeDialog } from '@/components/list/SnoozeMenu';
 import { useApp } from '@/components/providers/AppProvider';
 import {
   Badge,
@@ -16,12 +17,12 @@ import {
   useToast,
   type MenuItem,
 } from '@/components/ui';
-import formStyles from '@/components/ui/Form.module.css';
+import buttonStyles from '@/components/ui/Button.module.css';
 import type { Label, Mailbox, Message, Priority } from '@/lib/backend/types';
-import { describeError, type Lang } from '@/lib/i18n';
-import { fromLocalInputValue, snoozePresets, toLocalInputValue } from '@/lib/mail/threads';
+import { describeError } from '@/lib/i18n';
 import { MessageView } from './MessageView';
 import { openPrintView } from './printThread';
+import { primaryMoveAction } from './reader-logic';
 import './strings';
 import styles from './ThreadReader.module.css';
 
@@ -39,13 +40,6 @@ function isEditableTarget(target: EventTarget | null): boolean {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
   if (target.isContentEditable) return true;
   return Boolean(target.closest('[contenteditable="true"]'));
-}
-
-function formatTimeOnly(d: Date, lang: Lang): string {
-  return new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(d);
 }
 
 /**
@@ -75,6 +69,7 @@ export function ThreadReader({
   onRemoved,
 }: ThreadReaderProps) {
   const { backend, settings, lang, t } = useApp();
+  const searchParams = useSearchParams();
   const composer = useComposer();
   const toast = useToast();
 
@@ -85,10 +80,16 @@ export function ThreadReader({
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deletingForever, setDeletingForever] = useState(false);
+  const [cancellingScheduled, setCancellingScheduled] = useState(false);
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   const [toolbarStage, setToolbarStage] = useState<ToolbarStage>(4);
   const [isPhoneViewport, setIsPhoneViewport] = useState(false);
+  const [showEarlier, setShowEarlier] = useState(false);
+  const [expansion, setExpansion] = useState<{ expanded: boolean; version: number }>();
+  const [firstUnread, setFirstUnread] = useState<string | null>(null);
+  const [allowedImages, setAllowedImages] = useState<Set<string>>(() => new Set());
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const unreadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -168,6 +169,13 @@ export function ThreadReader({
         ]);
         if (activeThreadRef.current !== requested) return;
         msgs = loaded;
+        if (!silent) {
+          const index = loaded.findIndex((m) => !m.isRead);
+          setFirstUnread(index >= 0 ? loaded[index]!.id : null);
+          setShowEarlier(index > 0 && index < loaded.length - 2);
+          setExpansion(undefined);
+          setAllowedImages(new Set());
+        }
         setMessages(loaded);
         setLabels(lbls);
         setMailboxes(mbs);
@@ -194,6 +202,13 @@ export function ThreadReader({
     });
   }, [backend, loadThread]);
 
+  useEffect(() => {
+    if (!loading && firstUnread && unreadRef.current) {
+      unreadRef.current.scrollIntoView({ block: 'nearest' });
+      setFirstUnread(null);
+    }
+  }, [loading, firstUnread, showEarlier, messages]);
+
   const latestMessage = messages[messages.length - 1];
   const allIds = useMemo(() => messages.map((m) => m.id), [messages]);
   const userAddresses = useMemo(() => mailboxes.map((m) => m.address), [mailboxes]);
@@ -202,9 +217,12 @@ export function ThreadReader({
   const isStarred = messages.some((m) => m.isStarred);
   const isPinned = messages.some((m) => m.isPinned);
   const priority: Priority = latestMessage?.priority ?? 'normal';
-  const allInTrashOrSpam =
-    messages.length > 0 && messages.every((m) => m.folder === 'trash' || m.folder === 'spam');
-  const isSpam = messages.length > 0 && messages.every((m) => m.folder === 'spam');
+  const viewFolder = searchParams.get('f');
+  const isSpam = viewFolder === 'spam' || (!viewFolder && messages.length > 0 && messages.every((m) => m.folder === 'spam'));
+  const isTrash = viewFolder === 'trash' || (!viewFolder && messages.length > 0 && messages.every((m) => m.folder === 'trash'));
+  const allInTrashOrSpam = isTrash || isSpam;
+  const isSnoozed = viewFolder === 'snoozed' || (!viewFolder && messages.length > 0 && messages.every((m) => m.folder === 'snoozed'));
+  const isScheduled = viewFolder === 'scheduled' && messages.some((m) => m.folder === 'scheduled');
 
   const threadLabelIds = useMemo(() => {
     const set = new Set<string>();
@@ -221,14 +239,17 @@ export function ThreadReader({
 
   const moveThread = useCallback(
     async (targetFolder: Message['folder'], toastKey: string, folderLabel?: string) => {
-      if (allIds.length === 0) return;
-      const snapshot = messages.map((m) => ({
+      const selected = isSnoozed && targetFolder === 'inbox'
+        ? messages.filter((m) => m.folder === 'snoozed')
+        : messages;
+      if (selected.length === 0) return;
+      const snapshot = selected.map((m) => ({
         id: m.id,
         folder: m.folder,
         snoozedUntil: m.snoozedUntil ?? null,
       }));
       try {
-        await backend.updateMessages(allIds, { folder: targetFolder, snoozedUntil: null });
+        await backend.updateMessages(selected.map((m) => m.id), { folder: targetFolder, snoozedUntil: null });
         onRemoved();
         toast({
           message: folderLabel ? t(toastKey, { folder: folderLabel }) : t(toastKey),
@@ -263,22 +284,23 @@ export function ThreadReader({
         toast({ message: describeError(lang, err), tone: 'error' });
       }
     },
-    [allIds, messages, backend, onRemoved, toast, t, lang],
+    [messages, backend, onRemoved, toast, t, lang, isSnoozed],
   );
 
   const handleDelete = useCallback(() => {
-    if (allInTrashOrSpam) {
+    if (isTrash) {
       setConfirmDeleteOpen(true);
     } else {
       void moveThread('trash', 'reader.toast.deleted');
     }
-  }, [allInTrashOrSpam, moveThread]);
+  }, [isTrash, moveThread]);
 
   const handleConfirmDeleteForever = useCallback(async () => {
-    if (allIds.length === 0) return;
+    const trashIds = messages.filter((m) => m.folder === 'trash').map((m) => m.id);
+    if (trashIds.length === 0 || !isTrash || deletingForever) return;
     setDeletingForever(true);
     try {
-      await backend.deleteForever(allIds);
+      await backend.deleteForever(trashIds);
       setConfirmDeleteOpen(false);
       toast({ message: t('reader.toast.deletedForever'), tone: 'info' });
       onRemoved();
@@ -287,10 +309,47 @@ export function ThreadReader({
     } finally {
       setDeletingForever(false);
     }
-  }, [allIds, backend, toast, t, onRemoved, lang]);
+  }, [messages, backend, toast, t, onRemoved, lang, isTrash, deletingForever]);
+
+  /**
+   * Demo only: live sends are already handed to the provider and cannot be cancelled yet.
+   * `MessagePatch` has no scheduled-time field and the demo backend only lets drafts
+   * into Drafts, so each scheduled message is re-saved as a new draft (without a
+   * scheduled time) and the scheduled copy is removed (trash, then delete forever).
+   */
+  const handleCancelScheduled = useCallback(async () => {
+    if (backend.mode === 'live' || cancellingScheduled) return;
+    const scheduled = messages.filter((m) => m.folder === 'scheduled');
+    if (scheduled.length === 0) return;
+    setCancellingScheduled(true);
+    try {
+      for (const m of scheduled) {
+        await backend.saveDraft({
+          mailboxId: m.mailboxId,
+          to: m.to,
+          cc: m.cc,
+          bcc: m.bcc,
+          subject: m.subject,
+          html: m.htmlBody,
+          text: m.textBody,
+          inReplyToMessageId: m.inReplyTo,
+          attachments: m.attachments,
+        });
+      }
+      const ids = scheduled.map((m) => m.id);
+      await backend.updateMessages(ids, { folder: 'trash' });
+      await backend.deleteForever(ids);
+      toast({ message: t('reader.scheduledCancelled'), tone: 'info' });
+      onRemoved();
+    } catch (err) {
+      toast({ message: describeError(lang, err), tone: 'error' });
+    } finally {
+      setCancellingScheduled(false);
+    }
+  }, [backend, cancellingScheduled, messages, toast, t, lang, onRemoved]);
 
   const handleToggleStar = useCallback(async () => {
-    if (allIds.length === 0) return;
+    if (allIds.length === 0 || allInTrashOrSpam) return;
     const next = !isStarred;
     const previous = new Map(messages.map((m) => [m.id, m.isStarred]));
     setMessages((prev) => prev.map((m) => ({ ...m, isStarred: next })));
@@ -306,7 +365,7 @@ export function ThreadReader({
       );
       toast({ message: describeError(lang, err), tone: 'error' });
     }
-  }, [allIds, messages, isStarred, backend, toast, t, lang]);
+  }, [allIds, messages, isStarred, backend, toast, t, lang, allInTrashOrSpam]);
 
   const handleTogglePin = useCallback(async () => {
     if (allIds.length === 0) return;
@@ -343,15 +402,15 @@ export function ThreadReader({
   );
 
   const handleMarkUnread = useCallback(async () => {
-    if (allIds.length === 0) return;
+    if (!latestMessage) return;
     try {
-      await backend.updateMessages(allIds, { isRead: false });
+      await backend.updateMessages([latestMessage.id], { isRead: false });
       toast({ message: t('reader.toast.markedUnread'), tone: 'info' });
       onBack();
     } catch (err) {
       toast({ message: describeError(lang, err), tone: 'error' });
     }
-  }, [allIds, backend, toast, t, onBack, lang]);
+  }, [latestMessage, backend, toast, t, onBack, lang]);
 
   const handleSnooze = useCallback(
     async (isoUntil: string) => {
@@ -369,20 +428,25 @@ export function ThreadReader({
           tone: 'info',
           actionLabel: t('common.undo'),
           onAction: () => {
+            const groups = new Map<string, { folder: Message['folder']; snoozedUntil: string | null; ids: string[] }>();
             for (const s of snapshot) {
-              void backend
-                .updateMessages([s.id], { folder: s.folder, snoozedUntil: s.snoozedUntil })
-                .catch((err) => {
-                  toast({ message: describeError(lang, err), tone: 'error' });
-                });
+              const key = `${s.folder}\u0000${s.snoozedUntil ?? ''}`;
+              const group = groups.get(key) ?? { folder: s.folder, snoozedUntil: s.snoozedUntil, ids: [] };
+              group.ids.push(s.id);
+              groups.set(key, group);
             }
+            void Promise.all(Array.from(groups.values(), (group) =>
+              backend.updateMessages(group.ids, { folder: group.folder, snoozedUntil: group.snoozedUntil }),
+            )).then(() => loadThread(true)).catch((err) => {
+              toast({ message: describeError(lang, err), tone: 'error' });
+            });
           },
         });
       } catch (err) {
         toast({ message: describeError(lang, err), tone: 'error' });
       }
     },
-    [allIds, messages, backend, onRemoved, toast, t, lang],
+    [allIds, messages, backend, onRemoved, toast, t, lang, loadThread],
   );
 
   const handleToggleLabel = useCallback(
@@ -432,17 +496,21 @@ export function ThreadReader({
   );
 
   const handlePrint = useCallback(() => {
-    const ok = openPrintView(
-      subject,
-      messages,
-      lang,
-      t,
-      settings.loadRemoteImages === 'always',
-    );
-    if (!ok) {
-      toast({ message: t('reader.toast.printBlocked'), tone: 'error' });
+    try {
+      const ok = openPrintView(
+        subject,
+        messages,
+        lang,
+        t,
+        settings.loadRemoteImages === 'always',
+        allowedImages,
+        () => toast({ message: t('reader.toast.printBlocked'), tone: 'error' }),
+      );
+      if (!ok) toast({ message: t('reader.toast.printBlocked'), tone: 'error' });
+    } catch (err) {
+      toast({ message: describeError(lang, err), tone: 'error' });
     }
-  }, [subject, messages, lang, t, settings.loadRemoteImages, toast]);
+  }, [subject, messages, lang, t, settings.loadRemoteImages, toast, allowedImages]);
 
   // Reader keyboard shortcuts: r, a, f, e, #, s
   useEffect(() => {
@@ -450,7 +518,8 @@ export function ThreadReader({
       if (e.repeat) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (isEditableTarget(e.target)) return;
-      if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open], [role="menu"], [role="dialog"][aria-modal="true"]')) return;
+      if (e.target instanceof Element && e.target.closest('#mail-list, #mail-sidebar')) return;
       if (!latestMessage) return;
 
       switch (e.key) {
@@ -466,15 +535,19 @@ export function ThreadReader({
           e.preventDefault();
           handleForward(latestMessage);
           break;
-        case 'e':
+        case 'e': {
+          // Same action as the primary toolbar button (Move to Inbox in Snoozed).
           e.preventDefault();
-          void moveThread('archive', 'reader.toast.archived');
+          const primary = primaryMoveAction(isSnoozed);
+          void moveThread(primary.folder, primary.toastKey);
           break;
+        }
         case '#':
           e.preventDefault();
           handleDelete();
           break;
         case 's':
+          if (allInTrashOrSpam) break;
           e.preventDefault();
           void handleToggleStar();
           break;
@@ -490,6 +563,8 @@ export function ThreadReader({
     moveThread,
     handleDelete,
     handleToggleStar,
+    allInTrashOrSpam,
+    isSnoozed,
   ]);
 
   const moveItems: MenuItem[] = useMemo(
@@ -545,36 +620,19 @@ export function ThreadReader({
     // Overflowed primary/secondary toolbar actions in priority order:
     // snooze, mark unread, spam, move/label
     if (!showSnoozeInline) {
-      const presets = snoozePresets(new Date());
-      if (presets.laterToday) {
-        const d = presets.laterToday;
+      for (const option of buildSnoozeOptions(t, lang, new Date())) {
         items.push({
-          id: 'ov-snooze-later',
-          icon: 'clock',
-          label: `${t('reader.snooze')}: ${t('snooze.laterToday', { time: formatTimeOnly(d, lang) })}`,
-          onSelect: () => void handleSnooze(d.toISOString()),
+          id: `ov-snooze-${option.id}`,
+          icon: option.date ? 'alarm' : 'edit',
+          label: `${t('reader.snooze')}: ${option.label}`,
+          onSelect: () => option.date ? void handleSnooze(option.date.toISOString()) : setCustomSnoozeOpen(true),
         });
       }
-      items.push(
-        {
-          id: 'ov-snooze-tomorrow',
-          icon: 'alarm',
-          label: `${t('reader.snooze')}: ${t('snooze.tomorrow', { time: formatTimeOnly(presets.tomorrow, lang) })}`,
-          onSelect: () => void handleSnooze(presets.tomorrow.toISOString()),
-        },
-        {
-          id: 'ov-snooze-custom',
-          icon: 'edit',
-          label: `${t('reader.snooze')}: ${t('snooze.custom')}`,
-          onSelect: () => setCustomSnoozeOpen(true),
-        },
-      );
     }
 
     if (!showUnreadInline) {
       items.push({
         id: 'unread',
-        icon: 'inbox',
         label: t('reader.markUnread'),
         onSelect: () => void handleMarkUnread(),
       });
@@ -621,6 +679,24 @@ export function ThreadReader({
     }
 
     items.push(
+      {
+        id: 'expand-all',
+        label: t('reader.expandAll'),
+        disabled: messages.length < 2,
+        onSelect: () => {
+          setShowEarlier(true);
+          setExpansion((prev) => ({ expanded: true, version: (prev?.version ?? 0) + 1 }));
+        },
+      },
+      {
+        id: 'collapse-all',
+        label: t('reader.collapseAll'),
+        disabled: messages.length < 2,
+        onSelect: () => {
+          setShowEarlier(false);
+          setExpansion((prev) => ({ expanded: false, version: (prev?.version ?? 0) + 1 }));
+        },
+      },
       {
         id: 'pin',
         label: t(isPinned ? 'reader.unpin' : 'reader.pin'),
@@ -701,6 +777,7 @@ export function ThreadReader({
     handlePriority,
     handlePrint,
     onNavigate,
+    messages.length,
   ]);
 
   if (loading) {
@@ -772,38 +849,52 @@ export function ThreadReader({
 
   return (
     <section className={styles.root} aria-label={subject}>
-      <header className={styles.toolbar} ref={toolbarRef}>
+      <header className={styles.toolbar} ref={toolbarRef} role="toolbar" aria-label={t('reader.toolbar')}>
         <div className={styles.toolbarGroup}>
           {showBackButton && <IconButton icon="chevron-left" label={t('reader.back')} onClick={onBack} />}
           <IconButton
-            icon="archive"
-            label={`${t('reader.archive')} (e)`}
-            onClick={() => void moveThread('archive', 'reader.toast.archived')}
+            icon={isSnoozed ? 'inbox' : 'archive'}
+            label={`${t(isSnoozed ? 'reader.moveInbox' : 'reader.archive')} (e)`}
+            onClick={() => {
+              const primary = primaryMoveAction(isSnoozed);
+              void moveThread(primary.folder, primary.toastKey);
+            }}
           />
           <IconButton
             icon="trash"
             label={
-              allInTrashOrSpam
-                ? t('reader.deleteForever')
+              isTrash
+                ? `${t('reader.deleteForever')} (#)`
                 : `${t('reader.delete')} (#)`
             }
             onClick={handleDelete}
           />
-          <IconButton
+          {!allInTrashOrSpam && <IconButton
             icon={isStarred ? 'star-filled' : 'star'}
             label={`${t(isStarred ? 'reader.unstar' : 'reader.star')} (s)`}
             pressed={isStarred}
             onClick={() => void handleToggleStar()}
-          />
+          />}
           {showSnoozeInline && (
-            <SnoozeMenu onPick={(iso) => void handleSnooze(iso)} />
+            <>
+              <span className={styles.divider} aria-hidden="true" />
+              <SnoozeMenu onPick={(iso) => void handleSnooze(iso)} />
+            </>
           )}
           {showUnreadInline && (
-            <IconButton
-              icon="file"
-              label={t('reader.markUnread')}
+            <button
+              type="button"
+              className={[buttonStyles.button, buttonStyles.iconButton, buttonStyles.ghost, buttonStyles.md].join(' ')}
+              aria-label={t('reader.markUnread')}
+              title={t('reader.markUnread')}
               onClick={() => void handleMarkUnread()}
-            />
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2" y="5" width="20" height="14" rx="2" />
+                <path d="m3 6 9 7 9-7" />
+                <circle cx="19" cy="5" r="3" fill="currentColor" />
+              </svg>
+            </button>
           )}
           {showSpamInline && (
             <IconButton
@@ -819,6 +910,7 @@ export function ThreadReader({
           )}
           {showMoveAndLabelsInline && (
             <>
+              <span className={styles.divider} aria-hidden="true" />
               <Menu label={t('reader.move')} icon="inbox" items={moveItems} />
               {labels.length > 0 && (
                 <Menu label={t('reader.labels')} icon="tag" items={labelItems} />
@@ -835,7 +927,7 @@ export function ThreadReader({
         {isSpam && (
           <div className={styles.spamBanner} role="alert">
             <div className={styles.spamBannerText}>
-              <Icon name="alert" size={18} />
+              <Icon name="alert" size={20} />
               <span>{t('reader.spamBanner')}</span>
             </div>
             <div className={styles.spamBannerActions}>
@@ -849,9 +941,9 @@ export function ThreadReader({
               <Button
                 variant="danger"
                 size="sm"
-                onClick={() => setConfirmDeleteOpen(true)}
+                onClick={handleDelete}
               >
-                {t('reader.deleteForever')}
+                {t('reader.delete')}
               </Button>
             </div>
           </div>
@@ -874,20 +966,37 @@ export function ThreadReader({
           </div>
         </div>
 
+        {isScheduled && backend.mode !== 'live' && (
+          <Button variant="secondary" icon="x" loading={cancellingScheduled} onClick={() => void handleCancelScheduled()}>
+            {t('reader.cancelScheduled')}
+          </Button>
+        )}
+
         <div className={styles.messages}>
-          {messages.map((msg, idx) => (
+          {messages.map((msg, idx) => {
+            const hidden = messages.length > 3 && idx > 0 && idx < messages.length - 2 && !showEarlier;
+            if (hidden) return idx === 1 ? (
+              <button key="earlier" type="button" className={styles.earlier} onClick={() => setShowEarlier(true)}>
+                {t('reader.earlierMessages', { count: messages.length - 3 })}
+              </button>
+            ) : null;
+            return (
+            <div key={msg.id} ref={msg.id === firstUnread ? unreadRef : undefined}>
             <MessageView
-              key={msg.id}
               message={msg}
-              defaultExpanded={idx === messages.length - 1}
+              defaultExpanded={idx === messages.length - 1 || msg.id === firstUnread}
               isLatest={idx === messages.length - 1}
               canCollapse={messages.length > 1}
               userAddresses={userAddresses}
+              expansion={expansion}
+              allowImagesLocal={allowedImages.has(msg.id)}
+              onAllowImages={(id) => setAllowedImages((prev) => new Set(prev).add(id))}
               onReply={handleReply}
               onReplyAll={handleReplyAll}
               onForward={handleForward}
             />
-          ))}
+            </div>
+          ); })}
         </div>
 
         {latestMessage && (
@@ -906,14 +1015,14 @@ export function ThreadReader({
       </div>
 
       {latestMessage && (
-        <nav className={styles.phoneBottomBar} aria-label={t('reader.reply')}>
+        <div className={styles.phoneBottomBar} role="toolbar" aria-label={t('reader.replyToolbar')}>
           <button
             type="button"
             className={styles.phoneAction}
             aria-label={t('reader.reply')}
             onClick={() => handleReply(latestMessage)}
           >
-            <Icon name="reply" size={18} />
+            <Icon name="reply" size={20} />
             <span className={styles.phoneActionLabel}>{t('reader.reply')}</span>
           </button>
           <button
@@ -922,7 +1031,7 @@ export function ThreadReader({
             aria-label={t('reader.replyAll')}
             onClick={() => handleReplyAll(latestMessage)}
           >
-            <Icon name="reply-all" size={18} />
+            <Icon name="reply-all" size={20} />
             <span className={styles.phoneActionLabel}>{t('reader.replyAllShort')}</span>
           </button>
           <button
@@ -931,14 +1040,14 @@ export function ThreadReader({
             aria-label={t('reader.forward')}
             onClick={() => handleForward(latestMessage)}
           >
-            <Icon name="forward" size={18} />
+            <Icon name="forward" size={20} />
             <span className={styles.phoneActionLabel}>{t('reader.forward')}</span>
           </button>
-        </nav>
+        </div>
       )}
 
       {customSnoozeOpen && (
-        <OverflowSnoozeDialog
+        <CustomSnoozeDialog
           onClose={() => setCustomSnoozeOpen(false)}
           onPick={(iso) => {
             setCustomSnoozeOpen(false);
@@ -949,18 +1058,19 @@ export function ThreadReader({
 
       <Dialog
         open={confirmDeleteOpen}
-        onClose={() => setConfirmDeleteOpen(false)}
+        onClose={() => { if (!deletingForever) setConfirmDeleteOpen(false); }}
         title={t('reader.confirmDeleteTitle')}
         description={t('reader.confirmDeleteText')}
         size="sm"
         closeLabel={t('common.close')}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setConfirmDeleteOpen(false)}>
+            <Button variant="secondary" disabled={deletingForever} onClick={() => setConfirmDeleteOpen(false)}>
               {t('common.cancel')}
             </Button>
             <Button
               variant="danger"
+              autoFocus
               loading={deletingForever}
               onClick={() => void handleConfirmDeleteForever()}
             >
@@ -970,75 +1080,5 @@ export function ThreadReader({
         }
       />
     </section>
-  );
-}
-
-function OverflowSnoozeDialog({
-  onClose,
-  onPick,
-}: {
-  onClose: () => void;
-  onPick: (iso: string) => void;
-}) {
-  const { t } = useApp();
-  const formId = useId();
-  const inputId = useId();
-  const [value, setValue] = useState(() => toLocalInputValue(snoozePresets(new Date()).tomorrow));
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const d = fromLocalInputValue(value);
-    if (!d || d.getTime() <= Date.now()) {
-      setError(t('snooze.past'));
-      return;
-    }
-    onPick(d.toISOString());
-  };
-
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t('snooze.customTitle')}
-      size="sm"
-      closeLabel={t('common.close')}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button variant="primary" type="submit" form={formId} icon="alarm">
-            {t('snooze.confirm')}
-          </Button>
-        </>
-      }
-    >
-      <form id={formId} onSubmit={submit} noValidate className={formStyles.field}>
-        <label htmlFor={inputId} className={formStyles.label}>
-          {t('snooze.when')}
-        </label>
-        <input
-          id={inputId}
-          type="datetime-local"
-          className={formStyles.input}
-          value={value}
-          min={toLocalInputValue(new Date())}
-          required
-          autoFocus
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${inputId}-err` : undefined}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setError(null);
-          }}
-        />
-        {error && (
-          <span id={`${inputId}-err`} className={formStyles.error} role="alert">
-            {error}
-          </span>
-        )}
-      </form>
-    </Dialog>
   );
 }

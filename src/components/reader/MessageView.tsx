@@ -1,12 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
-import { Avatar, Badge, Icon, IconButton, useToast } from '@/components/ui';
-import type { AttachmentMeta, Message } from '@/lib/backend/types';
+import { Avatar, Badge, Button, Icon, IconButton, Menu, useToast } from '@/components/ui';
+import { AI_LANGUAGES } from '@/lib/ai';
+import type { AiTranslation, AttachmentMeta, Message } from '@/lib/backend/types';
 import { describeError, formatFullDate, formatListTime, type TranslateVars } from '@/lib/i18n';
 import { sanitizeEmailHtml } from '@/lib/mail/sanitize';
 import { PlainTextBody } from './PlainTextBody';
+import { prepareTranslationText } from './reader-logic';
 import { SafeHtmlFrame } from './SafeHtmlFrame';
 import styles from './MessageView.module.css';
 
@@ -19,7 +21,13 @@ export interface MessageViewProps {
   onReply: (message: Message) => void;
   onReplyAll: (message: Message) => void;
   onForward: (message: Message) => void;
+  expansion?: { expanded: boolean; version: number };
+  allowImagesLocal: boolean;
+  onAllowImages: (id: string) => void;
 }
+
+const translationCache = new Map<string, AiTranslation>();
+const DOWNLOAD_ALL_DELAY_MS = 150;
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -53,25 +61,6 @@ function triggerDownload(url: string, filename: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-}
-
-function formatRelativeHint(
-  iso: string,
-  t: (key: string, vars?: TranslateVars) => string,
-): string | null {
-  const ts = new Date(iso).getTime();
-  if (Number.isNaN(ts)) return null;
-  const diffMs = Date.now() - ts;
-  if (diffMs < 0) return null;
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 2) return t('reader.relative.justNow');
-  if (mins < 60) return t('reader.relative.minutes', { n: mins });
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return t('reader.relative.hours', { n: hours });
-  const days = Math.floor(hours / 24);
-  if (days === 1) return t('reader.relative.dayOne');
-  if (days <= 7) return t('reader.relative.days', { n: days });
-  return null;
 }
 
 function shortRecipientName(
@@ -244,17 +233,52 @@ export function MessageView({
   onReply,
   onReplyAll,
   onForward,
+  expansion,
+  allowImagesLocal,
+  onAllowImages,
 }: MessageViewProps) {
-  const { settings, setSettings, lang, t } = useApp();
+  const { backend, settings, setSettings, lang, t } = useApp();
   const toast = useToast();
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [showRecipients, setShowRecipients] = useState(false);
-  const [allowImagesLocal, setAllowImagesLocal] = useState(false);
+  const [targetLanguage, setTargetLanguage] = useState<string>(lang);
+  const [translation, setTranslation] = useState<AiTranslation | null>(null);
+  const [translationError, setTranslationError] = useState<string | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const [showTranslation, setShowTranslation] = useState(true);
+  const [translationNote, setTranslationNote] = useState<'empty' | 'truncated' | null>(null);
+  const [downloadingAll, setDownloadingAll] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const articleRef = useRef<HTMLElement>(null);
+  const restoreFocus = useRef(false);
+  const translationRequest = useRef(0);
 
   // If the thread gains a new latest message, expand it when defaultExpanded flips true.
   useEffect(() => {
     if (defaultExpanded) setExpanded(true);
   }, [defaultExpanded]);
+
+  useEffect(() => {
+    if (expansion) setExpanded(expansion.expanded);
+  }, [expansion]);
+  useEffect(() => {
+    setTargetLanguage(lang);
+  }, [lang, message.id]);
+  useEffect(() => {
+    translationRequest.current++;
+    setTranslation(null);
+    setTranslationError(null);
+    setTranslationNote(null);
+    setTranslating(false);
+  }, [lang, message.id, message.textBody, message.htmlBody]);
+  useEffect(() => {
+    if (restoreFocus.current) {
+      // No collapse toggle after expanding (single message): focus the article instead.
+      if (toggleRef.current) toggleRef.current.focus();
+      else articleRef.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [expanded]);
 
   const dateIso = message.receivedAt ?? message.sentAt ?? message.createdAt;
   const senderLabel = message.from.name?.trim() || message.from.address;
@@ -283,8 +307,74 @@ export function MessageView({
   );
 
   const fullDate = useMemo(() => formatFullDate(dateIso, lang), [dateIso, lang]);
-  const relativeHint = useMemo(() => formatRelativeHint(dateIso, t), [dateIso, t]);
   const listTime = useMemo(() => formatListTime(dateIso, lang), [dateIso, lang]);
+
+  const translateMessage = async (target: string) => {
+    const request = ++translationRequest.current;
+    setTargetLanguage(target);
+    setShowTranslation(true);
+    setTranslationError(null);
+    setTranslationNote(null);
+    try {
+      let text = message.textBody.trim();
+      if (!text && message.htmlBody.trim()) {
+        const doc = new DOMParser().parseFromString(
+          sanitizeEmailHtml(message.htmlBody, { allowRemoteImages: false }).html, 'text/html',
+        );
+        doc.querySelectorAll('style').forEach((el) => el.remove());
+        doc.querySelectorAll('br').forEach((el) => el.replaceWith('\n'));
+        doc.querySelectorAll('p, div, li, blockquote, h1, h2, h3, h4, h5, h6').forEach((el) => el.append('\n'));
+        text = doc.body.textContent ?? '';
+      }
+      const input = prepareTranslationText(text);
+      if (!input.text) {
+        // Nothing to send; not an error.
+        setTranslation(null);
+        setTranslating(false);
+        setTranslationNote('empty');
+        return;
+      }
+      const note = input.truncated ? 'truncated' : null;
+      const key = JSON.stringify([message.id, input.text, target]);
+      const cached = translationCache.get(key);
+      if (cached) {
+        // `request` is already the newest, so an older in-flight call is still ignored.
+        setTranslating(false);
+        setTranslation(cached);
+        setTranslationNote(note);
+        return;
+      }
+      setTranslation(null);
+      setTranslating(true);
+      const result = await backend.aiTranslate({ text: input.text, targetLanguage: target });
+      translationCache.set(key, result);
+      if (translationRequest.current === request) {
+        setTranslation(result);
+        setTranslationNote(note);
+      }
+    } catch (err) {
+      if (translationRequest.current === request) setTranslationError(describeError(lang, err));
+    } finally {
+      if (translationRequest.current === request) setTranslating(false);
+    }
+  };
+  const languageName = (code: string) => AI_LANGUAGES.find((item) => item.code === code)?.[lang] ?? code;
+  const downloadAll = async () => {
+    if (downloadingAll) return;
+    setDownloadingAll(true);
+    try {
+      for (const [index, attachment] of message.attachments.entries()) {
+        // Browsers drop rapid back-to-back downloads; space them out a little.
+        if (index > 0) await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_ALL_DELAY_MS));
+        const url = await backend.attachmentUrl(attachment);
+        triggerDownload(url, attachment.filename);
+      }
+    } catch (err) {
+      toast({ message: describeError(lang, err), tone: 'error' });
+    } finally {
+      setDownloadingAll(false);
+    }
+  };
 
   const handleAlwaysShowImages = async () => {
     try {
@@ -301,10 +391,11 @@ export function MessageView({
       <article className={styles.card}>
         <button
           type="button"
+          ref={toggleRef}
           className={styles.collapsedRow}
           aria-expanded={false}
           aria-label={`${senderLabel} ${previewText} ${listTime} — ${t('reader.expandMessage')}`}
-          onClick={() => setExpanded(true)}
+          onClick={() => { restoreFocus.current = true; setExpanded(true); }}
         >
           <Avatar name={message.from.name} address={message.from.address} size="sm" />
           <span className={styles.collapsedSender}>{senderLabel}</span>
@@ -314,7 +405,7 @@ export function MessageView({
               <Icon name="paperclip" size={14} />
             </span>
           )}
-          <span className={styles.collapsedDate}>{listTime}</span>
+          <time className={styles.collapsedDate} dateTime={dateIso} title={fullDate}>{listTime}</time>
           <span className={styles.collapsedChevron} aria-hidden="true">
             <Icon name="chevron-down" size={16} />
           </span>
@@ -324,7 +415,7 @@ export function MessageView({
   }
 
   return (
-    <article className={styles.card}>
+    <article className={styles.card} ref={articleRef} tabIndex={-1} aria-label={senderLabel}>
       <header className={styles.header}>
         <div className={styles.headerTop}>
           <div className={styles.avatarWrap}>
@@ -335,10 +426,11 @@ export function MessageView({
               {canCollapse ? (
                 <button
                   type="button"
+                  ref={toggleRef}
                   className={styles.senderCollapseButton}
                   aria-expanded={true}
                   aria-label={`${senderLabel} ${message.from.name ? `<${message.from.address}> ` : ''}— ${t('reader.collapseMessage')}`}
-                  onClick={() => setExpanded(false)}
+                  onClick={() => { restoreFocus.current = true; setExpanded(false); }}
                 >
                   <span className={styles.senderName}>{senderLabel}</span>
                   {message.from.name && (
@@ -357,26 +449,25 @@ export function MessageView({
               <div className={styles.headerRight}>
                 <div className={styles.dateBlock}>
                   <time dateTime={dateIso} title={fullDate}>
-                    {fullDate}
-                    {relativeHint ? ` (${relativeHint})` : ''}
+                    {listTime}
                   </time>
                 </div>
                 <div className={styles.headerActions}>
                   <IconButton
                     icon="reply"
-                    label={t('reader.reply')}
+                    label={`${t('reader.reply')} (r)`}
                     size="sm"
                     onClick={() => onReply(message)}
                   />
                   <IconButton
                     icon="reply-all"
-                    label={t('reader.replyAll')}
+                    label={`${t('reader.replyAll')} (a)`}
                     size="sm"
                     onClick={() => onReplyAll(message)}
                   />
                   <IconButton
                     icon="forward"
-                    label={t('reader.forward')}
+                    label={`${t('reader.forward')} (f)`}
                     size="sm"
                     onClick={() => onForward(message)}
                   />
@@ -384,7 +475,7 @@ export function MessageView({
               </div>
             </div>
 
-            {recipientSummary && (
+            {(recipientSummary || message.bcc.length > 0) && (
               <div className={styles.recipientLine}>
                 <button
                   type="button"
@@ -393,7 +484,7 @@ export function MessageView({
                   aria-label={`${recipientSummary} — ${t(showRecipients ? 'reader.hideDetails' : 'reader.showDetails')}`}
                   onClick={() => setShowRecipients((v) => !v)}
                 >
-                  <span>{recipientSummary}</span>
+                  <span>{recipientSummary || t('reader.showDetails')}</span>
                   <Icon
                     name="chevron-down"
                     size={14}
@@ -405,11 +496,28 @@ export function MessageView({
 
             <div className={styles.phoneDateLine}>
               <time dateTime={dateIso} title={fullDate}>
-                {fullDate}
-                {relativeHint ? ` (${relativeHint})` : ''}
+                {listTime}
               </time>
             </div>
           </div>
+        </div>
+        <div className={styles.translateBar}>
+          <Button size="sm" variant="ghost" icon="translate" loading={translating} onClick={() => void translateMessage(targetLanguage)}>
+            {t(translating ? 'reader.translating' : 'reader.translate')}
+          </Button>
+          <Menu
+            label={t('reader.translateLanguage')}
+            icon="chevron-down"
+            size="sm"
+            align="start"
+            disabled={translating}
+            items={AI_LANGUAGES.map((language) => ({
+              id: language.code,
+              label: language[lang],
+              checked: language.code === targetLanguage,
+              onSelect: () => void translateMessage(language.code),
+            }))}
+          />
         </div>
       </header>
 
@@ -435,6 +543,12 @@ export function MessageView({
               <span className={styles.detailValue}>{message.cc.join(', ')}</span>
             </div>
           )}
+          {message.bcc.length > 0 && (
+            <div className={styles.detailRow}>
+              <span className={styles.detailLabel}>{t('reader.bccPrefix')}</span>
+              <span className={styles.detailValue}>{message.bcc.join(', ')}</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -445,13 +559,13 @@ export function MessageView({
           aria-label={t('reader.imagesBlocked')}
         >
           <span className={styles.privacyInline}>
-            <Icon name="image" size={15} />
+            <Icon name="image" size={16} />
             <span className={styles.privacyLabel}>{t('reader.imagesBlockedShort')}</span>
             <span className={styles.privacyDot} aria-hidden="true">·</span>
             <button
               type="button"
               className={styles.privacyLink}
-              onClick={() => setAllowImagesLocal(true)}
+              onClick={() => onAllowImages(message.id)}
             >
               {t('reader.showImages')}
             </button>
@@ -484,6 +598,35 @@ export function MessageView({
         </div>
       )}
 
+      {translationError && (
+        <div className={styles.translationError} role="alert">
+          <span>{translationError}</span>
+          <Button size="sm" variant="ghost" onClick={() => void translateMessage(targetLanguage)}>{t('common.retry')}</Button>
+        </div>
+      )}
+      {translation && (
+        <div className={styles.translation}>
+          <div className={styles.translationHeader}>
+            <Badge tone="neutral">{t('reader.translated', {
+              from: translation.detectedLanguage ? languageName(translation.detectedLanguage) : t('reader.unknownLanguage'),
+              to: languageName(targetLanguage),
+            })}</Badge>
+            <button type="button" className={styles.privacyLink} onClick={() => setShowTranslation((value) => !value)}>
+              {t(showTranslation ? 'reader.showOriginal' : 'reader.showTranslation')}
+            </button>
+          </div>
+          {showTranslation && translationNote === 'truncated' && (
+            <p className={styles.translationNote}>{t('reader.translationTruncated')}</p>
+          )}
+          {showTranslation && <PlainTextBody text={translation.text} />}
+        </div>
+      )}
+      {translationNote === 'empty' && (
+        <div className={styles.privacyCollapsedLine} role="status">
+          <span>{t('reader.nothingToTranslate')}</span>
+        </div>
+      )}
+
       <div className={useHtmlFrame ? styles.bodyFrame : styles.body}>
         {useHtmlFrame && sanitized.html.trim() ? (
           <SafeHtmlFrame html={sanitized.html} allowRemoteImages={allowRemoteImages} />
@@ -500,13 +643,26 @@ export function MessageView({
           aria-label={t('reader.attachments', { count: message.attachments.length })}
         >
           <h3 className={styles.attachmentsHeading}>
-            <Icon name="paperclip" size={15} />
+            <Icon name="paperclip" size={16} />
             <span>
               {message.attachments.length === 1
                 ? t('reader.attachmentOne')
                 : t('reader.attachments', { count: message.attachments.length })}
             </span>
           </h3>
+          {message.attachments.length >= 2 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon="download"
+              loading={downloadingAll}
+              disabled={downloadingAll}
+              aria-busy={downloadingAll || undefined}
+              onClick={() => void downloadAll()}
+            >
+              {t('reader.downloadAll')}
+            </Button>
+          )}
           <ul className={styles.attachmentList} role="list">
             {message.attachments.map((att) => (
               <AttachmentItem key={att.id} attachment={att} />
