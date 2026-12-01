@@ -71,8 +71,9 @@ export interface MailBackend {
   listSignatures(): Promise<Signature[]>; saveSignature(s: Signature): Promise<void>;
   listTemplates(): Promise<Template[]>; saveTemplate(t: Template): Promise<Template>; deleteTemplate(id: string): Promise<void>;
   // AI writing and translation (errors: ai:invalid|unavailable|limit|blocked|failed, auth:required)
-  aiGenerate(req: AiGenerateRequest): Promise<AiDraft>;
-  aiTranslate(req: AiTranslateRequest): Promise<AiTranslation>;
+  // An aborted `signal` rejects with an error whose name is 'AbortError' (see isAbortError in lib/ai).
+  aiGenerate(req: AiGenerateRequest, signal?: AbortSignal): Promise<AiDraft>;
+  aiTranslate(req: AiTranslateRequest, signal?: AbortSignal): Promise<AiTranslation>;
   // demo only (live implementation throws 'not available in live mode')
   listDemoUsers(): Promise<DemoUser[]>; createDemoUser(u: DemoUser & { password: string }): Promise<void>; resetDemo(): Promise<void>;
 }

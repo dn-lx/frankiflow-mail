@@ -615,6 +615,21 @@ describe('ai', () => {
       message: 'ai:invalid',
     });
   });
+
+  it('an aborted signal rejects with an AbortError', async () => {
+    const backend = await signedInBackend();
+    const c = new AbortController();
+    c.abort();
+    const isAbort = (e: unknown) => (e as { name?: string }).name === 'AbortError';
+    await assert.rejects(
+      backend.aiGenerate({ prompt: 'Hallo', tone: 'neutral', length: 'short', language: 'en' }, c.signal),
+      isAbort,
+    );
+    await assert.rejects(backend.aiTranslate({ text: 'Hallo', targetLanguage: 'en' }, c.signal), isAbort);
+    // An unaborted signal changes nothing.
+    const ok = await backend.aiTranslate({ text: 'Hello', targetLanguage: 'fr' }, new AbortController().signal);
+    assert.equal(ok.text, '[fr] Hello');
+  });
 });
 
 describe('demo users', () => {

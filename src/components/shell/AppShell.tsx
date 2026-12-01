@@ -120,6 +120,10 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
 
   const composerRef = useRef(composer);
   composerRef.current = composer;
+
+  // Every confirmed send changes the Drafts / Sent / Scheduled counts: reload them at once.
+  const onComposerSent = composer.onSent;
+  useEffect(() => onComposerSent(reloadCounts), [onComposerSent, reloadCounts]);
   const compose = useCallback(() => {
     composerRef.current.open({ mode: 'new', mailboxId });
   }, [mailboxId]);
@@ -303,9 +307,11 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
       if (ids.length === 0) return;
       if (key === 'e') {
         e.preventDefault();
-        const p = primaryActionFor(cur.view.folder);
+        const p = primaryActionFor(cur.view.folder, backend.mode);
+        if (!p) return;
         setSelection(new Set());
         if (p.target === 'archive') actions.archive(ids);
+        else if (cur.view.folder === 'scheduled') actions.cancelScheduled(ids);
         else actions.move(ids, p.target);
       } else if (key === '#') {
         if (cur.view.folder === 'trash') return; // permanent delete only via the confirm dialog
@@ -323,7 +329,7 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
       window.clearTimeout(gTimer);
       window.removeEventListener('keydown', onKey);
     };
-  }, [actions, backToList, compose, focusSearch, navigateThread, openThread]);
+  }, [actions, backToList, backend.mode, compose, focusSearch, navigateThread, openThread]);
 
   // Tab title with the inbox unread count.
   const labelName = view.labelId ? meta.labels.find((l) => l.id === view.labelId)?.name : undefined;

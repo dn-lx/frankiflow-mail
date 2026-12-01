@@ -30,6 +30,7 @@ import {
   createAttachmentUrl,
   revokeAttachmentUrl,
 } from './attachments.ts';
+import { abortableDelay, throwIfAborted } from '../../ai.ts';
 import { validateGenerate, validateTranslate } from '../ai-validate.ts';
 import { matchesSearch, parseSearch } from './search.ts';
 import { createSeedState } from './seed.ts';
@@ -319,9 +320,10 @@ export function createDemoBackend(storage?: Storage): MailBackend {
     }
   }
 
-  async function aiDelay(ms: number): Promise<void> {
+  async function aiDelay(ms: number, signal?: AbortSignal): Promise<void> {
+    throwIfAborted(signal);
     if (skipLatency) return;
-    await new Promise<void>((resolve) => setTimeout(resolve, ms));
+    await abortableDelay(ms, signal);
   }
 
   function processDueTimers(state: DemoState): boolean {
@@ -951,19 +953,21 @@ export function createDemoBackend(storage?: Storage): MailBackend {
       });
     },
 
-    async aiGenerate(req: AiGenerateRequest): Promise<AiDraft> {
+    async aiGenerate(req: AiGenerateRequest, signal?: AbortSignal): Promise<AiDraft> {
       const valid = validateGenerate(req);
-      await aiDelay(400);
+      await aiDelay(400, signal);
       const state = await ensureState();
       requireUser(state);
+      throwIfAborted(signal);
       return demoDraft(valid);
     },
 
-    async aiTranslate(req: AiTranslateRequest): Promise<AiTranslation> {
+    async aiTranslate(req: AiTranslateRequest, signal?: AbortSignal): Promise<AiTranslation> {
       const valid = validateTranslate(req);
-      await aiDelay(300);
+      await aiDelay(300, signal);
       const state = await ensureState();
       requireUser(state);
+      throwIfAborted(signal);
       return {
         text: `[${valid.targetLanguage}] ${valid.text}`,
         detectedLanguage: /[äöüß]/i.test(valid.text) ? 'de' : 'en',

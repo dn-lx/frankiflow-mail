@@ -135,6 +135,7 @@ export function ThreadList({
         const p = primaryActionFor(live.current.folder, live.current.mode);
         if (!p) return;
         if (p.target === 'archive') live.current.actions.archive([tid]);
+        else if (live.current.folder === 'scheduled') live.current.actions.cancelScheduled([tid]);
         else live.current.actions.move([tid], p.target);
       },
       trash: (tid) => {
@@ -230,6 +231,7 @@ export function ThreadList({
   const runPrimary = (ids: string[]) => {
     if (!primary) return;
     if (primary.target === 'archive') actions.archive(ids);
+    else if (folder === 'scheduled') actions.cancelScheduled(ids);
     else actions.move(ids, primary.target);
   };
   const { anyUnread, allPinned, allImportant } = bulkSelectionState(selectedThreads);
@@ -249,7 +251,7 @@ export function ThreadList({
   // Everything beyond archive / delete / read goes into "⋮" so the bar fits a 320px column.
   const moreItems: MenuItem[] = [
     ...(canCancelScheduled(folder, mode)
-      ? [{ id: 'cancel-scheduled', icon: 'x' as const, label: t('list.cancelScheduled'), onSelect: bulk((ids) => actions.move(ids, 'drafts')) }]
+      ? [{ id: 'cancel-scheduled', icon: 'x' as const, label: t('list.cancelScheduled'), onSelect: bulk((ids) => actions.cancelScheduled(ids)) }]
       : []),
     {
       id: 'unread',

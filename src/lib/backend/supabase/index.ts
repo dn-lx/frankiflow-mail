@@ -3,6 +3,7 @@ import type {
   AttachmentMeta, Draft, Folder, MailBackend, Mailbox, Message, OutgoingAttachment,
   SendResult, Settings, Signature, Template, ThreadQuery, UserSession,
 } from '../types.ts';
+import { abortError, throwIfAborted } from '../../ai.ts';
 import { validateGenerate, validateTranslate } from '../ai-validate.ts';
 import { supabase } from './client.ts';
 import { ATTACHMENT_BUCKET, CONFIG } from './config.ts';
@@ -550,7 +551,8 @@ export function createSupabaseBackend(): MailBackend {
   }
 
   /** POSTs to the ai-mail Edge Function; every failure becomes an `ai:*` or `auth:required` code. */
-  async function callAi(body: Row): Promise<Row> {
+  async function callAi(body: Row, signal?: AbortSignal): Promise<Row> {
+    throwIfAborted(signal);
     if (offline()) throw new Error('ai:unavailable');
     let auth: Awaited<ReturnType<typeof requireSession>>;
     try { auth = await requireSession(); }
@@ -558,8 +560,12 @@ export function createSupabaseBackend(): MailBackend {
       // No session means sign in again; any other session lookup or network failure is "unavailable".
       throw new Error(error instanceof Error && error.message === 'auth:required' ? 'auth:required' : 'ai:unavailable');
     }
+    throwIfAborted(signal);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+    // The caller's signal (Stop, panel closed) cancels the request as well as the timeout does.
+    const onAbort = () => controller.abort();
+    signal?.addEventListener('abort', onAbort, { once: true });
     let response: Response;
     let payload: Row = {};
     try {
@@ -570,8 +576,12 @@ export function createSupabaseBackend(): MailBackend {
       });
       try { payload = row(JSON.parse(await response.text())); } catch { payload = {}; }
     } catch {
-      throw new Error('ai:unavailable');
-    } finally { clearTimeout(timer); }
+      throw signal?.aborted ? abortError() : new Error('ai:unavailable');
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    }
+    throwIfAborted(signal); // aborted while the body was read
     if (response.ok && payload.ok === true) return payload;
     const code = string(payload.error);
     if (response.status === 401 || code === 'auth:required') throw new Error('auth:required');
@@ -793,14 +803,14 @@ export function createSupabaseBackend(): MailBackend {
       notify();
       return labelFromRow(label);
     },
-    async aiGenerate(req) {
-      const payload = await callAi({ action: 'generate', ...validateGenerate(req) });
+    async aiGenerate(req, signal) {
+      const payload = await callAi({ action: 'generate', ...validateGenerate(req) }, signal);
       const { subject, text } = payload;
       if (typeof subject !== 'string' || typeof text !== 'string') throw new Error('ai:failed');
       return { subject, text };
     },
-    async aiTranslate(req) {
-      const payload = await callAi({ action: 'translate', ...validateTranslate(req) });
+    async aiTranslate(req, signal) {
+      const payload = await callAi({ action: 'translate', ...validateTranslate(req) }, signal);
       const { text } = payload;
       if (typeof text !== 'string') throw new Error('ai:failed');
       const detected = string(payload.detectedLanguage);

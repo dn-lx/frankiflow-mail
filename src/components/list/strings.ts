@@ -71,6 +71,10 @@ registerStrings({
   'list.done.labelRemove': { de: 'Label „{label}“ entfernt', en: 'Label “{label}” removed' },
   'list.done.read': { de: 'Als gelesen markiert', en: 'Marked as read' },
   'list.done.unread': { de: 'Als ungelesen markiert', en: 'Marked as unread' },
+  'list.done.scheduledCancelled': {
+    de: 'Geplanter Versand abgebrochen: {count} wieder in den Entwürfen',
+    en: 'Scheduled send cancelled: {count} back in Drafts',
+  },
   'list.done.deleted': { de: '{count} endgültig gelöscht', en: '{count} deleted forever' },
   'list.done.pinned': { de: 'Angeheftet', en: 'Pinned' },
   'list.done.unpinned': { de: 'Nicht mehr angeheftet', en: 'Unpinned' },

@@ -20,6 +20,7 @@ import {
 import buttonStyles from '@/components/ui/Button.module.css';
 import type { Label, Mailbox, Message, Priority } from '@/lib/backend/types';
 import { describeError } from '@/lib/i18n';
+import { cancelScheduledMessages } from '@/lib/mail/cancelScheduled';
 import { MessageView } from './MessageView';
 import { openPrintView } from './printThread';
 import { primaryMoveAction } from './reader-logic';
@@ -311,34 +312,13 @@ export function ThreadReader({
     }
   }, [messages, backend, toast, t, onRemoved, lang, isTrash, deletingForever]);
 
-  /**
-   * Demo only: live sends are already handed to the provider and cannot be cancelled yet.
-   * `MessagePatch` has no scheduled-time field and the demo backend only lets drafts
-   * into Drafts, so each scheduled message is re-saved as a new draft (without a
-   * scheduled time) and the scheduled copy is removed (trash, then delete forever).
-   */
+  /** Demo only (live sends are already with the provider): see `cancelScheduledMessages`. */
   const handleCancelScheduled = useCallback(async () => {
     if (backend.mode === 'live' || cancellingScheduled) return;
-    const scheduled = messages.filter((m) => m.folder === 'scheduled');
-    if (scheduled.length === 0) return;
+    if (!messages.some((m) => m.folder === 'scheduled')) return;
     setCancellingScheduled(true);
     try {
-      for (const m of scheduled) {
-        await backend.saveDraft({
-          mailboxId: m.mailboxId,
-          to: m.to,
-          cc: m.cc,
-          bcc: m.bcc,
-          subject: m.subject,
-          html: m.htmlBody,
-          text: m.textBody,
-          inReplyToMessageId: m.inReplyTo,
-          attachments: m.attachments,
-        });
-      }
-      const ids = scheduled.map((m) => m.id);
-      await backend.updateMessages(ids, { folder: 'trash' });
-      await backend.deleteForever(ids);
+      await cancelScheduledMessages(backend, messages);
       toast({ message: t('reader.scheduledCancelled'), tone: 'info' });
       onRemoved();
     } catch (err) {

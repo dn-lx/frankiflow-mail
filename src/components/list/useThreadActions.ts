@@ -5,6 +5,7 @@ import { useApp } from '@/components/providers/AppProvider';
 import { useToast } from '@/components/ui';
 import type { Folder, Label, Message, MessagePatch, Priority } from '@/lib/backend/types';
 import { describeError } from '@/lib/i18n';
+import { cancelScheduledMessages } from '@/lib/mail/cancelScheduled';
 import { groupBy, isConcreteFolder, messagesToMove, staysInView, type ConcreteFolder } from '@/lib/mail/threads';
 import { canCancelScheduled } from './logic';
 import type { ThreadListData } from './useThreadList';
@@ -22,6 +23,8 @@ export interface ThreadActions {
   setPriority: (ids: readonly string[], priority: Priority) => void;
   setLabel: (ids: readonly string[], labelId: string, add: boolean) => void;
   deleteForever: (ids: readonly string[]) => Promise<void>;
+  /** Demo only: scheduled messages of these threads go back to Drafts (no-op in live mode). */
+  cancelScheduled: (ids: readonly string[]) => void;
 }
 
 interface Options {
@@ -83,8 +86,8 @@ export function useThreadActions({ data, folder, labelId, labels, onRemoved, onC
       if (ids.length === 0) return;
       const { data: d, folder: view } = ref.current;
       const dest: ConcreteFolder = target === 'snooze' ? 'snoozed' : target;
-      // Live scheduled mails are already with the provider: they cannot be cancelled (moved to Drafts) yet.
-      if (view === 'scheduled' && dest === 'drafts' && !canCancelScheduled(view, backend.mode)) return;
+      // Scheduled -> Drafts is "cancel scheduled send" (see cancelScheduled), never a plain move.
+      if (view === 'scheduled' && dest === 'drafts') return;
       const removes = !staysInView(view, dest);
       // Sidebar counts move with the threads right away (the fetch after the write corrects them).
       const unread = unreadOf(ids);
@@ -177,14 +180,43 @@ export function useThreadActions({ data, folder, labelId, labels, onRemoved, onC
     (ids: readonly string[]) => moveTo(ids, 'spam', ref.current.t('list.done.spam', { count: countText(ids.length) })),
     [moveTo, countText],
   );
+  const cancelScheduled = useCallback(
+    (ids: readonly string[]) => {
+      if (ids.length === 0 || !canCancelScheduled('scheduled', backend.mode)) return;
+      const d = ref.current.data;
+      const removes = ref.current.folder === 'scheduled';
+      if (removes) ref.current.onRemoved(ids);
+      const unhide = removes ? d.hide(ids) : () => undefined;
+      void (async () => {
+        try {
+          const cancelled = await cancelScheduledMessages(backend, await loadThreads(ids));
+          toast({
+            tone: 'success',
+            message: ref.current.t('list.done.scheduledCancelled', { count: countText(cancelled || ids.length) }),
+          });
+          await ref.current.data.refresh().catch(() => undefined);
+        } catch (err) {
+          fail(err);
+          ref.current.data.refresh().catch(() => undefined);
+        } finally {
+          written();
+          unhide();
+        }
+      })();
+    },
+    [backend, countText, fail, loadThreads, toast, written],
+  );
+
   const move = useCallback(
     (ids: readonly string[], target: ConcreteFolder) =>
-      moveTo(
-        ids,
-        target,
-        ref.current.t('list.done.move', { count: countText(ids.length), folder: ref.current.t(`folder.${target}`) }),
-      ),
-    [moveTo, countText],
+      ref.current.folder === 'scheduled' && target === 'drafts'
+        ? cancelScheduled(ids)
+        : moveTo(
+            ids,
+            target,
+            ref.current.t('list.done.move', { count: countText(ids.length), folder: ref.current.t(`folder.${target}`) }),
+          ),
+    [moveTo, countText, cancelScheduled],
   );
   const snooze = useCallback(
     (ids: readonly string[], isoUntil: string) => {
@@ -392,7 +424,7 @@ export function useThreadActions({ data, folder, labelId, labels, onRemoved, onC
   );
 
   return useMemo(
-    () => ({ archive, trash, spam, move, snooze, setRead, setStarred, setPinned, setPriority, setLabel, deleteForever }),
-    [archive, trash, spam, move, snooze, setRead, setStarred, setPinned, setPriority, setLabel, deleteForever],
+    () => ({ archive, trash, spam, move, snooze, setRead, setStarred, setPinned, setPriority, setLabel, deleteForever, cancelScheduled }),
+    [archive, trash, spam, move, snooze, setRead, setStarred, setPinned, setPriority, setLabel, deleteForever, cancelScheduled],
   );
 }

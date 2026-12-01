@@ -1,12 +1,11 @@
 'use client';
 
-import { memo, useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Avatar, Badge, Checkbox, Icon, IconButton, Menu, type MenuItem } from '@/components/ui';
 import type { Folder, Label, ThreadSummary } from '@/lib/backend/types';
 import { formatListTime, type Lang } from '@/lib/i18n';
-import { snoozePresets } from '@/lib/mail/threads';
 import { hidesStar, isDeleteForever, primaryActionFor, type BackendMode } from './logic';
-import { SnoozeMenu } from './SnoozeMenu';
+import { buildSnoozeOptions, CustomSnoozeDialog, SnoozeMenu } from './SnoozeMenu';
 import type { ThreadExtras } from './useThreadList';
 import styles from './ThreadList.module.css';
 
@@ -77,6 +76,7 @@ function ThreadRowImpl({
   cb,
 }: ThreadRowProps) {
   const rowRef = useRef<HTMLLIElement>(null);
+  const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   const unread = thread.unreadCount > 0;
   const subject = thread.subject.trim() || t('list.noSubject');
   const toMode = recipients !== undefined;
@@ -92,7 +92,6 @@ function ThreadRowImpl({
   const firstName = toMode ? (recipients ? (recipients.split(', ')[0] ?? '') : '') : (thread.participants[0] ?? '');
   const trashLike = isDeleteForever(folder);
 
-  const presets = snoozePresets();
   const primary = primaryActionFor(folder, mode);
   const hideStar = hidesStar(folder);
   const canSnooze = folder !== 'trash' && folder !== 'spam' && folder !== 'drafts' && folder !== 'scheduled' && folder !== 'sent';
@@ -157,18 +156,13 @@ function ThreadRowImpl({
   if (canSnooze) {
     touchItems.push(
       { id: 'sep', separator: true },
-      {
-        id: 'snooze-tomorrow',
-        icon: 'alarm',
-        label: `${t('snooze.label')}: ${t('snooze.tomorrow', { time: '08:00' })}`,
-        onSelect: () => cb.snooze(thread.id, presets.tomorrow.toISOString()),
-      },
-      {
-        id: 'snooze-monday',
-        icon: 'alarm',
-        label: `${t('snooze.label')}: ${t('snooze.nextMonday', { time: '08:00' })}`,
-        onSelect: () => cb.snooze(thread.id, presets.nextMonday.toISOString()),
-      },
+      // Same options as the desktop snooze menu (presets plus Custom).
+      ...buildSnoozeOptions(t, lang, new Date()).map<MenuItem>((option) => ({
+        id: `snooze-${option.id}`,
+        icon: option.date ? 'alarm' : 'edit',
+        label: `${t('snooze.label')}: ${option.label}`,
+        onSelect: () => (option.date ? cb.snooze(thread.id, option.date.toISOString()) : setCustomSnoozeOpen(true)),
+      })),
     );
   }
 
@@ -325,6 +319,15 @@ function ThreadRowImpl({
           />
           {canSnooze && <SnoozeMenu size="sm" onPick={(iso) => cb.snooze(thread.id, iso)} />}
         </div>
+      )}
+      {customSnoozeOpen && (
+        <CustomSnoozeDialog
+          onClose={() => setCustomSnoozeOpen(false)}
+          onPick={(iso) => {
+            setCustomSnoozeOpen(false);
+            cb.snooze(thread.id, iso);
+          }}
+        />
       )}
     </li>
   );

@@ -377,12 +377,9 @@ export function MessageView({
   };
 
   const handleAlwaysShowImages = async () => {
-    try {
-      await setSettings({ loadRemoteImages: 'always' });
-      toast({ message: t('reader.toast.alwaysImages'), tone: 'success' });
-    } catch (err) {
-      toast({ message: describeError(lang, err), tone: 'error' });
-    }
+    // Never rejects; on failure the provider rolled the value back and showed an error toast.
+    const saved = await setSettings({ loadRemoteImages: 'always' });
+    if (saved) toast({ message: t('reader.toast.alwaysImages'), tone: 'success' });
   };
 
   if (!expanded) {

@@ -30,3 +30,39 @@ export function textToHtml(text: string): string {
     .map(paragraph => `<p>${escapeHtml(paragraph).replace(/\n/g, '<br>')}</p>`)
     .join('');
 }
+
+/** The error an aborted AI call rejects with (`name` is 'AbortError', like fetch's). */
+export function abortError(): Error {
+  const error = new Error('ai:aborted');
+  error.name = 'AbortError';
+  return error;
+}
+
+/** True for an aborted AI call or an aborted fetch (DOMException 'AbortError'). */
+export function isAbortError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError';
+}
+
+/** Throws `abortError()` when the signal is already aborted. */
+export function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw abortError();
+}
+
+/** Waits `ms` milliseconds; rejects with `abortError()` as soon as the signal aborts. */
+export function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError());
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}

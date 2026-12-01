@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { AiDraft, AiLength, AiTone } from '@/lib/backend/types';
-import { AI_LANGUAGES } from '@/lib/ai';
+import { AI_LANGUAGES, isAbortError } from '@/lib/ai';
 import { describeError } from '@/lib/i18n';
 import { useApp } from '../providers/AppProvider';
 import { Button } from '../ui/Button';
@@ -29,8 +29,8 @@ type Status = 'idle' | 'generating' | 'error' | 'result';
 
 /**
  * "Write with AI": prompt, tone, length and language; the draft is shown as a preview and only
- * reaches the editor through Insert or Replace. Stop ignores a late result (the request itself
- * cannot be cancelled through the backend interface).
+ * reaches the editor through Insert or Replace. Stop and closing abort the request; a result that
+ * still arrives afterwards is ignored.
  */
 export function AiPanel({ id, replyContext, onInsert, onReplace, onClose }: AiPanelProps) {
   const { backend, t, lang, online } = useApp();
@@ -46,6 +46,7 @@ export function AiPanel({ id, replyContext, onInsert, onReplace, onClose }: AiPa
   const [useSubject, setUseSubject] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const seq = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const actionRef = useRef<HTMLButtonElement>(null);
   const baseId = useId();
@@ -61,9 +62,11 @@ export function AiPanel({ id, replyContext, onInsert, onReplace, onClose }: AiPa
 
   useEffect(() => {
     promptRef.current?.focus();
-    // Unmounting (panel closed, window gone) ignores any result still on its way.
+    // Unmounting (panel closed, window gone) aborts the request and ignores any late result.
     return () => {
       seq.current += 1;
+      abortRef.current?.abort();
+      abortRef.current = null;
     };
   }, []);
 
@@ -75,6 +78,9 @@ export function AiPanel({ id, replyContext, onInsert, onReplace, onClose }: AiPa
       return;
     }
     const my = ++seq.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setPromptError('');
     setError('');
     setAnnouncement('');
@@ -90,20 +96,29 @@ export function AiPanel({ id, replyContext, onInsert, onReplace, onClose }: AiPa
           language,
           reply: replyContext && useContext ? replyContext : undefined,
         }),
+        controller.signal,
       );
       if (my !== seq.current) return;
       setResult(draft);
       setUseSubject(false);
       setStatus('result');
     } catch (err) {
-      if (my !== seq.current) return;
+      if (my !== seq.current || isAbortError(err)) return;
       setError(describeError(lang, err));
       setStatus('error');
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
     }
   };
 
-  const stop = () => {
+  const abortRequest = () => {
     seq.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+  };
+
+  const stop = () => {
+    abortRequest();
     setStatus(result ? 'result' : 'idle');
     setAnnouncement(t('composer.ai.stopped'));
   };
@@ -115,7 +130,7 @@ export function AiPanel({ id, replyContext, onInsert, onReplace, onClose }: AiPa
   };
 
   const close = () => {
-    seq.current += 1;
+    abortRequest();
     onClose();
   };
 
