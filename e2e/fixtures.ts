@@ -20,7 +20,29 @@ export interface Guard {
   allow(pattern: RegExp): void;
 }
 
-export const test = base.extend<{ guard: Guard }>({
+export const test = base.extend<{ guard: Guard; uiLanguage: 'de' | 'en' | null; uiLanguageSetup: void }>({
+  uiLanguage: ['de', { option: true }],
+  uiLanguageSetup: [
+    async ({ context, baseURL, uiLanguage }, use) => {
+      if (uiLanguage !== null) {
+        await context.addInitScript(
+          ({ origin, language }) => {
+            if (window.location.origin !== origin) return;
+            let existing: Record<string, unknown> = {};
+            try { existing = JSON.parse(localStorage.getItem('ffmail.ui') ?? '{}') ?? {}; } catch { /* corrupt: overwrite */ }
+            // Runs before every page load: only seed the language once, so a switch made by
+            // the test itself (Settings, login toggle) survives later navigations and reloads.
+            if (existing.language) return;
+            // `pending` makes the stored choice win over the demo user's saved settings.
+            localStorage.setItem('ffmail.ui', JSON.stringify({ ...existing, language, pending: true }));
+          },
+          { origin: new URL(baseURL ?? 'http://127.0.0.1:4179').origin, language: uiLanguage },
+        );
+      }
+      await use();
+    },
+    { auto: true },
+  ],
   guard: [
     async ({ page, context, baseURL }, use) => {
       const origin = new URL(baseURL ?? 'http://127.0.0.1:4179').origin;

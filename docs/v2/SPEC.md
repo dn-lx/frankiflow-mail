@@ -121,8 +121,12 @@ Errors: methods reject with `Error` whose message is user-presentable (German/En
 - Search: one field with operators `from: to: subject: is:unread|read|starred|pinned has:attachment label: before:YYYY-MM-DD after:YYYY-MM-DD`, chips for active filters.
 - Composer: modal on desktop (resizable, minimise to a bar), full screen on phones; To/Cc/Bcc with contact suggestions and chip editing; rich text (bold, italic, underline, lists, link, quote, clear formatting) using `contenteditable` with a small toolbar; attachments by button or drag and drop with size limit and progress; signature per mailbox; templates; draft autosave every 3 s and on close; schedule send; undo send (delay window from settings).
 - Toasts for every action with Undo where possible (archive, delete, move, label).
-- Language: German UI by default with an English switch (`src/lib/i18n.ts`, owned by scaffold, with all strings keyed; workers add keys to their own `src/components/<area>/strings.ts` and register them).
+- Language: English UI by default with a German switch (`src/lib/i18n.ts`, owned by scaffold, with all strings keyed; workers add keys to their own `src/components/<area>/strings.ts` and register them).
 - Empty, loading (skeletons), offline and error states for every view.
+
+## AI features
+- In live mode the `ai-mail` Edge Function handles `generate` and `translate` actions using the `GEMINI_API_KEY` secret and optional `GEMINI_MODEL` configuration.
+- Demo mode generates deterministic drafts and translations locally, without network requests.
 
 ## Definition of done per worker
 Type-checks (`npx tsc --noEmit`), `npm run build` produces `out/`, no ESLint errors if configured, and the worker's own unit tests pass. The orchestrator runs all of this; workers cannot run commands.

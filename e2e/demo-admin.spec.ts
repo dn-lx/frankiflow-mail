@@ -1,4 +1,4 @@
-import { expect, signInDemo, test, threadRow, threadRows, toasts, waitForList } from './fixtures';
+import { expect, signInDemo, submitLogin, test, threadRow, threadRows, toasts, waitForList } from './fixtures';
 import type { Page } from '@playwright/test';
 
 const TEST_USER = {
@@ -42,7 +42,11 @@ test.describe('Demo-Testbenutzer', () => {
     await openDemoAdmin(page);
     await createTeamOnlyUser(page);
 
+    // Passwords are never cached: "Anmelden als" asks for the password in a dialog.
     await userRow(page, TEST_USER.email).getByRole('button', { name: 'Anmelden als' }).click();
+    const signIn = page.getByRole('dialog', { name: `Anmelden als ${TEST_USER.email}` });
+    await signIn.getByLabel('Passwort', { exact: true }).fill(TEST_USER.password);
+    await signIn.getByRole('button', { name: 'Anmelden', exact: true }).click();
     await page.waitForURL(/\/mail\//);
     await waitForList(page);
 
@@ -72,7 +76,10 @@ test.describe('Demo-Testbenutzer', () => {
       .click();
     await expect(threadRows(page).filter({ hasText: INFO_ONLY })).toHaveCount(0);
     await expect(toasts(page).getByText('1 Unterhaltung archiviert')).toBeVisible();
-    await page.waitForTimeout(1_000); // let the optimistic move reach the demo store
+    await expect.poll(() => page.evaluate((subject) => {
+      const state = JSON.parse(localStorage.getItem('ffmail.demo.v1') ?? '{}');
+      return state.messages?.find((message: { subject: string }) => message.subject === subject)?.folder;
+    }, INFO_ONLY)).toBe('archive');
 
     // And create a test user.
     await openDemoAdmin(page);
@@ -84,12 +91,19 @@ test.describe('Demo-Testbenutzer', () => {
     await confirm.getByRole('button', { name: 'Demo-Daten zurücksetzen' }).click();
 
     await expect(toasts(page).getByText('Demo-Daten wurden auf den Ausgangszustand zurückgesetzt.')).toBeVisible();
-    await expect(userRow(page, TEST_USER.email)).toHaveCount(0);
-    await expect(userRow(page, 'demo@frankiflow.de')).toBeVisible();
+    // The reset signs everyone out, so the admin page sends us to the sign-in page.
+    await page.waitForURL(/\/login\//);
+
+    // The test user is gone: signing in with it fails.
+    await page.goto('/login/?demo=1');
+    await submitLogin(page, TEST_USER.email, TEST_USER.password);
+    await expect(page.getByRole('alert').filter({ hasText: 'E-Mail-Adresse oder Passwort ist ungültig.' })).toBeVisible();
+    await expect(page).toHaveURL(/\/login\//);
 
     // The seed is back: the archived thread is in the inbox again.
     await signInDemo(page);
     await expect(threadRow(page, INFO_ONLY)).toBeVisible();
-    await expect(threadRow(page, INFO_ONLY)).toContainText('Ungelesen');
+    // The reset also restores the demo user's settings, so the UI is back on the default language.
+    await expect(threadRow(page, INFO_ONLY)).toContainText(/Ungelesen|Unread/);
   });
 });

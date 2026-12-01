@@ -13,6 +13,11 @@ test.describe('Lesebereich', () => {
     await expect(page.getByText('8 Nachrichten', { exact: true })).toBeVisible();
     const collapsed = page.getByRole('button', { name: /— Nachricht aufklappen$/ });
     const expanded = page.getByRole('button', { name: /— Nachricht zuklappen$/ });
+    // Long threads show the first message, a "N frühere Nachrichten" group, the
+    // second-to-last message (all collapsed) and the newest one (expanded).
+    await expect(collapsed).toHaveCount(2);
+    await expect(expanded).toHaveCount(1);
+    await page.getByRole('button', { name: '5 frühere Nachrichten', exact: true }).click();
     await expect(collapsed).toHaveCount(7);
     await expect(expanded).toHaveCount(1);
 
@@ -49,7 +54,7 @@ test.describe('Lesebereich', () => {
 
     await openThread(page, 'Herbst-Aktion: Öko-Reinigungskonzentrate & Mikrofaser-Sets');
 
-    const privacy = page.getByRole('region', { name: 'Externe Bilder blockiert, um Ihre Privatsphäre zu schützen' });
+    const privacy = page.getByRole('region', { name: 'Externe Bilder blockiert, um deine Privatsphäre zu schützen' });
     await expect(privacy).toBeVisible();
     await expect(page.locator(FRAME)).toBeVisible();
     expect(guard.blocked.filter((u) => u.includes('images.example.com'))).toEqual([]);
@@ -95,7 +100,6 @@ test.describe('Lesebereich', () => {
     // No script ran inside the frame: it has no <script> and no inline handlers survived sanitising.
     await expect(page.frameLocator(FRAME).locator('script, [onload], [onerror], [onclick]')).toHaveCount(0);
 
-    await page.waitForTimeout(500);
     expect(guard.dialogs).toEqual([]);
     expect(context.pages()).toHaveLength(1);
     expect(guard.blocked).toEqual([]);

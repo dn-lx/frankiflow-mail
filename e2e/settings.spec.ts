@@ -53,7 +53,7 @@ test.describe('Einstellungen', () => {
     await expect(page.getByRole('link', { name: /Back to mailbox/ })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
-    await page.goto('/mail/');
+    await page.getByRole('link', { name: /Back to mailbox/ }).click();
     await expect(page.locator('#mail-list-title')).toHaveText('Inbox');
     await expect(page.getByRole('searchbox', { name: 'Search mail' })).toBeVisible();
   });

@@ -72,6 +72,7 @@ test.describe('Verfassen', () => {
   });
 
   test('Rückgängig im Sendefenster öffnet den Composer mit unverändertem Text', async ({ page }, testInfo) => {
+    await page.clock.install();
     const subject = `E2E Rückgängig ${uniqueSuffix(testInfo)}`;
     const body = 'Dieser Text muss nach dem Rückgängig noch da sein.';
     const composer = await openComposer(page);
@@ -89,8 +90,15 @@ test.describe('Verfassen', () => {
     await expect(reopened.getByRole('button', { name: 'katrin.weber@example.de entfernen' })).toBeVisible();
 
     // Nothing was sent.
-    await page.waitForTimeout(6_000);
+    // runFor fires every timer due in the window (past the undo delay), then we check once:
+    // a poll on a negative condition would pass on its first try.
+    await page.clock.runFor(6_000);
     await expect(toasts(page).getByText('Nachricht gesendet')).toHaveCount(0);
+    const sent = await page.evaluate((value) => {
+      const state = JSON.parse(localStorage.getItem('ffmail.demo.v1') ?? '{}');
+      return state.messages?.some((message: { subject: string; folder: string }) => message.subject === value && message.folder === 'sent') ?? false;
+    }, subject);
+    expect(sent).toBe(false);
   });
 
   test('Antworten füllt „AW:“ und den Empfänger vor; Allen antworten ohne eigene Adressen', async ({ page }) => {
