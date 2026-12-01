@@ -93,8 +93,9 @@ async function readJsonBody(req, maxBytes) {
 
 function validateGenerate(body) {
   if (typeof body.prompt !== "string") throw new AiHttpError("ai:invalid", 400);
+  if (body.prompt.length > 2000) throw new AiHttpError("ai:invalid", 400);
   const prompt = body.prompt.trim();
-  if (prompt.length < 1 || prompt.length > 2000) throw new AiHttpError("ai:invalid", 400);
+  if (prompt.length < 1) throw new AiHttpError("ai:invalid", 400);
   if (!VALID_TONES.has(body.tone)) throw new AiHttpError("ai:invalid", 400);
   if (!VALID_LENGTHS.has(body.length)) throw new AiHttpError("ai:invalid", 400);
   if (typeof body.language !== "string" || !LANG_RE.test(body.language)) {
@@ -329,12 +330,14 @@ export function createHandler({
       userId = user.id;
 
       const body = await readJsonBody(req, MAX_BODY_BYTES);
-      action = typeof body.action === "string" ? body.action : null;
-      const validated = action === "generate"
+      const requested = typeof body.action === "string" ? body.action : null;
+      const validated = requested === "generate"
         ? validateGenerate(body)
-        : action === "translate"
+        : requested === "translate"
         ? validateTranslate(body)
         : (() => { throw new AiHttpError("ai:invalid", 400); })();
+      // Logged only once the payload is valid.
+      action = requested;
 
       const apiKey = env("GEMINI_API_KEY");
       if (!apiKey) {

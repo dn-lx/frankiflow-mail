@@ -213,9 +213,10 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
       });
       let user;
       if (!adminRepair) {
-        const result = await client.auth.getUser();
-        user = result.data?.user;
-        if (result.error || !user) return json({ error: "Unauthorized" }, 401);
+        let result;
+        try { result = await client.auth.getUser(); } catch { return json({ error: "Unauthorized" }, 401); }
+        user = result?.data?.user;
+        if (result?.error || !user) return json({ error: "Unauthorized" }, 401);
         const access = checked(await client.from("frankiflow_mail_users").select("user_id").eq("user_id", user.id).eq("active", true).maybeSingle());
         if (!access) return json({ error: "Mailbox access denied" }, 403);
       }
