@@ -8,6 +8,8 @@ const allowedOrigins = new Set([
   "https://main--frankiflow-mail.netlify.app",
   "https://mail.frankiflow.de",
   "https://v2--frankiflow-mail.netlify.app",
+  // Kept from the deployed version: the FrankiHolz v2 preview also sends through this function.
+  "https://v2--frankiholz.netlify.app",
   "http://localhost:3000",
   "http://127.0.0.1:3000",
 ]);
