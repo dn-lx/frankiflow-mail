@@ -70,7 +70,12 @@ function fixture(options = {}) {
         if (state.sdkNetworkFailure) return { data: null, error: { name: "application_error", statusCode: null, message: "Unable to fetch data" } };
         return { data: { id: "provider-id" }, error: null };
       },
-      get: async () => ({ data: { message_id: "<rfc-id@example.com>" }, error: null }),
+      get: async () => ({ data: { message_id: "<rfc-id@example.com>", ...(state.lastEvent ? { last_event: state.lastEvent } : {}) }, error: null }),
+      cancel: async id => {
+        if (state.cancelThrows) throw new Error("socket hang up");
+        state.cancelledId = id; state.events.push("provider-cancel");
+        return state.cancelError ? { data: null, error: state.cancelError } : { data: { id }, error: null };
+      },
       attachments: {
         list: async ({ emailId }) => {
           state.recoveryEmailId = emailId;
@@ -334,4 +339,77 @@ test("rejects missing Authorization before reading body and rejects bodies over 
   }));
   assert.equal(tooBig.status, 413);
   assert.equal((await tooBig.json()).error, "send:too-large");
+});
+
+function scheduledMessage(state, extra = {}) {
+  const message = { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", account_id: account.id, direction: "outbound", folder: "scheduled",
+    provider_message_id: "provider-scheduled", resend_email_id: "provider-scheduled", scheduled_at: "2099-01-01T00:00:00.000Z", ...extra };
+  state.tables.frankiflow_mail_messages.push(message);
+  state.tables.frankiflow_mail_attachments.push({ id: "file", message_id: message.id, storage_path: `${account.id}/${message.id}/file` });
+  return message;
+}
+
+test("cancel-scheduled cancels at the provider and moves the message back to Drafts with its files", async () => {
+  const { state, request } = fixture();
+  const message = scheduledMessage(state);
+  const result = await request({ action: "cancel-scheduled", message_id: message.id });
+  assert.equal(result.status, 200); assert.deepEqual(result.body, { ok: true, mail_message_id: message.id });
+  assert.equal(state.cancelledId, "provider-scheduled"); assert.equal(state.sends, 0);
+  assert.equal(message.folder, "drafts"); assert.equal(message.direction, "draft"); assert.equal(message.scheduled_at, null);
+  assert.equal(message.provider_message_id, null); assert.equal(message.resend_email_id, null);
+  assert.equal(state.tables.frankiflow_mail_attachments.length, 1);
+});
+
+test("cancel-scheduled refuses messages that are not scheduled, unknown ids and bad input", async () => {
+  const { state, request } = fixture();
+  const sent = scheduledMessage(state, { folder: "sent" });
+  assert.equal((await request({ action: "cancel-scheduled", message_id: sent.id })).status, 409);
+  assert.equal((await request({ action: "cancel-scheduled", message_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" })).status, 404);
+  assert.equal((await request({ action: "cancel-scheduled", message_id: "x" })).status, 400);
+  assert.equal(state.cancelledId, undefined);
+});
+
+test("cancel-scheduled needs send permission and a user", async () => {
+  const { state, request } = fixture({ canSend: false });
+  const message = scheduledMessage(state);
+  assert.equal((await request({ action: "cancel-scheduled", message_id: message.id })).status, 403);
+  assert.equal((await request({ action: "cancel-scheduled", message_id: message.id }, "test-service-only")).status, 401);
+  assert.equal(state.cancelledId, undefined); assert.equal(message.folder, "scheduled");
+});
+
+test("cancel-scheduled keeps the message scheduled when the provider refuses", async () => {
+  const { state, request } = fixture({ cancelError: { name: "validation_error", statusCode: 422, message: "already sent" } });
+  const message = scheduledMessage(state);
+  const refused = await request({ action: "cancel-scheduled", message_id: message.id });
+  assert.equal(refused.status, 409); assert.equal(refused.body.error, "send:not-cancellable");
+  assert.equal(message.folder, "scheduled");
+  state.cancelError = { name: "application_error", statusCode: null, message: "Unable to fetch data" };
+  const unknown = await request({ action: "cancel-scheduled", message_id: message.id });
+  assert.equal(unknown.status, 502); assert.equal(unknown.body.error, "send:cancel-failed");
+  assert.equal(message.folder, "scheduled");
+});
+
+test("cancel-scheduled reports cancel-failed when the provider call throws", async () => {
+  const { state, request } = fixture();
+  state.cancelThrows = true;
+  const message = scheduledMessage(state);
+  const result = await request({ action: "cancel-scheduled", message_id: message.id });
+  assert.equal(result.status, 502); assert.equal(result.body.error, "send:cancel-failed");
+  assert.equal(message.folder, "scheduled");
+});
+
+test("cancel-scheduled finishes the move to Drafts when an earlier cancel went through at the provider", async () => {
+  const { state, request } = fixture({ cancelError: { name: "validation_error", statusCode: 422, message: "already canceled" } });
+  state.lastEvent = "canceled";
+  const message = scheduledMessage(state);
+  const result = await request({ action: "cancel-scheduled", message_id: message.id });
+  assert.equal(result.status, 200); assert.equal(result.body.ok, true);
+  assert.equal(message.folder, "drafts"); assert.equal(message.direction, "draft");
+});
+
+test("cancel-scheduled reports a warning when the provider cancelled but Drafts could not be saved", async () => {
+  const { state, request } = fixture({ failSentUpdate: true });
+  const message = scheduledMessage(state);
+  const result = await request({ action: "cancel-scheduled", message_id: message.id });
+  assert.equal(result.status, 200); assert.equal(result.body.warning, "send:cancel-unsaved");
 });

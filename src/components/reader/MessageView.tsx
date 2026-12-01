@@ -8,7 +8,7 @@ import type { AiTranslation, AttachmentMeta, Message } from '@/lib/backend/types
 import { describeError, formatFullDate, formatListTime, type TranslateVars } from '@/lib/i18n';
 import { sanitizeEmailHtml } from '@/lib/mail/sanitize';
 import { PlainTextBody } from './PlainTextBody';
-import { prepareTranslationText } from './reader-logic';
+import { isSameLanguage, prepareTranslationText } from './reader-logic';
 import { SafeHtmlFrame } from './SafeHtmlFrame';
 import styles from './MessageView.module.css';
 
@@ -246,7 +246,7 @@ export function MessageView({
   const [translationError, setTranslationError] = useState<string | null>(null);
   const [translating, setTranslating] = useState(false);
   const [showTranslation, setShowTranslation] = useState(true);
-  const [translationNote, setTranslationNote] = useState<'empty' | 'truncated' | null>(null);
+  const [translationNote, setTranslationNote] = useState<'empty' | 'truncated' | 'same' | null>(null);
   const [downloadingAll, setDownloadingAll] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const articleRef = useRef<HTMLElement>(null);
@@ -340,8 +340,9 @@ export function MessageView({
       if (cached) {
         // `request` is already the newest, so an older in-flight call is still ignored.
         setTranslating(false);
-        setTranslation(cached);
-        setTranslationNote(note);
+        const same = isSameLanguage(cached.detectedLanguage, target);
+        setTranslation(same ? null : cached);
+        setTranslationNote(same ? 'same' : note);
         return;
       }
       setTranslation(null);
@@ -349,8 +350,10 @@ export function MessageView({
       const result = await backend.aiTranslate({ text: input.text, targetLanguage: target });
       translationCache.set(key, result);
       if (translationRequest.current === request) {
-        setTranslation(result);
-        setTranslationNote(note);
+        // Already in the target language: say so instead of showing an identical copy.
+        const same = isSameLanguage(result.detectedLanguage, target);
+        setTranslation(same ? null : result);
+        setTranslationNote(same ? 'same' : note);
       }
     } catch (err) {
       if (translationRequest.current === request) setTranslationError(describeError(lang, err));
@@ -618,9 +621,11 @@ export function MessageView({
           {showTranslation && <PlainTextBody text={translation.text} />}
         </div>
       )}
-      {translationNote === 'empty' && (
+      {(translationNote === 'empty' || translationNote === 'same') && (
         <div className={styles.privacyCollapsedLine} role="status">
-          <span>{t('reader.nothingToTranslate')}</span>
+          <span>{translationNote === 'same'
+            ? t('reader.alreadyInLanguage', { language: languageName(targetLanguage) })
+            : t('reader.nothingToTranslate')}</span>
         </div>
       )}
 

@@ -31,8 +31,10 @@ import {
   appendOwn,
   canApplyTranslation,
   nextSubject,
+  prepareHtmlTranslation,
   quotedHtml,
   replaceOwn,
+  restoreHtmlTranslation,
   splitBody,
   translationIsLossy,
 } from './ai-core.ts';
@@ -636,9 +638,10 @@ function ComposerForm({
   };
 
   /**
-   * Translates the user's own text (without signature and quote) and replaces it. The result is
-   * plain text, so a body with images or formatting asks first (`confirmed`). Edits made while the
-   * request runs win: the result is applied only if the own text is still what was sent.
+   * Translates the user's own text (without signature and quote) and replaces it. Formatted text
+   * is translated as HTML, so formatting, links and images stay; only when that HTML is too long
+   * is it sent as plain text, after asking (`confirmed`). Edits made while the request runs win:
+   * the result is applied only if the own text is still what was sent.
    */
   const translateDraft = async (code: string, confirmed = false) => {
     if (translating || !editor.current) return;
@@ -655,22 +658,31 @@ function ComposerForm({
       toast({ message: describeError(lang, new Error('ai:invalid')), tone: 'error' });
       return;
     }
-    if (!confirmed && translationIsLossy(own, window)) {
+    const lossy = translationIsLossy(own, window);
+    const prepared = lossy ? prepareHtmlTranslation(own, window) : null;
+    const asHtml = prepared !== null && prepared.html.length <= AI_TRANSLATE_MAX;
+    if (!confirmed && lossy && !asHtml) {
       setTranslateConfirm(code);
       return;
     }
     setTranslateConfirm(null);
     setTranslating(true);
     try {
-      const result = await backend.aiTranslate({ text, targetLanguage: code });
+      const result = asHtml
+        ? await backend.aiTranslate({ text: prepared.html, targetLanguage: code, format: 'html' })
+        : await backend.aiTranslate({ text, targetLanguage: code });
       if (closedRef.current || !editor.current) return;
       if (!canApplyTranslation(own, currentHtml(), window)) {
         // The user kept typing: keep their text and offer to translate the current version.
         setTranslateConflict(code);
         return;
       }
+      // The translated HTML is model output: sanitize it before it reaches the editor.
+      const translatedOwn = asHtml
+        ? restoreHtmlTranslation(cleanHtml(result.text), prepared, window)
+        : aiTextToHtml(result.text);
       applyBody(
-        replaceOwn(currentHtml(), aiTextToHtml(result.text), window),
+        replaceOwn(currentHtml(), translatedOwn, window),
         stateRef.current.subject,
         t('composer.translate.done', { language: languageName(code) }),
       );

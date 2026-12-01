@@ -312,9 +312,9 @@ export function ThreadReader({
     }
   }, [messages, backend, toast, t, onRemoved, lang, isTrash, deletingForever]);
 
-  /** Demo only (live sends are already with the provider): see `cancelScheduledMessages`. */
+  /** Demo re-saves as a draft; live cancels at the provider. See `cancelScheduledMessages`. */
   const handleCancelScheduled = useCallback(async () => {
-    if (backend.mode === 'live' || cancellingScheduled) return;
+    if (cancellingScheduled) return;
     if (!messages.some((m) => m.folder === 'scheduled')) return;
     setCancellingScheduled(true);
     try {
@@ -946,7 +946,7 @@ export function ThreadReader({
           </div>
         </div>
 
-        {isScheduled && backend.mode !== 'live' && (
+        {isScheduled && (
           <Button variant="secondary" icon="x" loading={cancellingScheduled} onClick={() => void handleCancelScheduled()}>
             {t('reader.cancelScheduled')}
           </Button>

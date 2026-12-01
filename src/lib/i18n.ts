@@ -82,6 +82,18 @@ registerStrings({
     de: 'Die E-Mail wurde gesendet. Entwurf oder Kontakte konnten nicht aktualisiert werden.',
     en: 'The email was sent. The draft or contacts could not be updated.',
   },
+  'error.send.notCancellable': {
+    de: 'Der Versand läuft bereits oder ist erfolgt und kann nicht mehr abgebrochen werden.',
+    en: 'This email is already being sent or was sent, so it can no longer be cancelled.',
+  },
+  'error.send.cancelFailed': {
+    de: 'Der geplante Versand konnte nicht abgebrochen werden. Bitte versuche es erneut.',
+    en: 'The scheduled send could not be cancelled. Please try again.',
+  },
+  'error.send.cancelUnsaved': {
+    de: 'Der Versand wurde abgebrochen, die E-Mail konnte aber nicht in die Entwürfe verschoben werden. Sie wird nicht gesendet.',
+    en: 'The send was cancelled, but the email could not be moved to Drafts. It will not be sent.',
+  },
   'error.compose.invalidRecipient': {
     de: 'Bitte gib mindestens eine gültige E-Mail-Adresse ein.',
     en: 'Please enter at least one valid email address.',
@@ -139,6 +151,10 @@ const ERROR_KEYS: Record<string, string> = {
   'send:unconfirmed': 'error.send.unconfirmed',
   'send:sent-status': 'error.send.sentStatus',
   'send:cleanup': 'error.send.cleanup',
+  'send:not-cancellable': 'error.send.notCancellable',
+  'send:not-scheduled': 'error.send.notCancellable',
+  'send:cancel-failed': 'error.send.cancelFailed',
+  'send:cancel-unsaved': 'error.send.cancelUnsaved',
   'compose:invalid-recipient': 'error.compose.invalidRecipient',
   'mode:live-only': 'error.mode.liveOnly',
   'invalid:schedule': 'error.invalid.schedule',

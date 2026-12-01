@@ -63,6 +63,16 @@ export function prepareTranslationText(raw: string, max: number = MAX_TRANSLATE_
 }
 
 /**
+ * True when the translator reports the message is already in the target language
+ * (`en-US` and `en` count as the same). The reader then says so instead of showing a copy.
+ */
+export function isSameLanguage(detected: string | undefined, target: string): boolean {
+  if (!detected) return false;
+  const base = (code: string) => code.trim().toLowerCase().split(/[-_]/)[0];
+  return base(detected) !== '' && base(detected) === base(target);
+}
+
+/**
  * The primary toolbar action (and the `e` shortcut): Move to Inbox in the
  * Snoozed folder, Archive everywhere else.
  */

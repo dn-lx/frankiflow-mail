@@ -15,6 +15,7 @@ export default function HomePage() {
 
   return (
     <main style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }} aria-busy="true">
+      <h1 className="sr-only">{t('app.name')}</h1>
       <Spinner size="lg" label={t('common.loading')} />
     </main>
   );

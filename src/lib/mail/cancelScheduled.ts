@@ -1,4 +1,4 @@
-// Cancel a scheduled send (demo mode). Shared by the reader and the thread list.
+// Cancel a scheduled send. Shared by the reader and the thread list.
 // No JSX, no path aliases: tested directly in Node.
 
 import type { Draft, MailBackend, Message } from '../backend/types.ts';
@@ -18,22 +18,30 @@ export function scheduledToDraft(m: Message): Draft {
   };
 }
 
-export type CancelScheduledBackend = Pick<MailBackend, 'mode' | 'saveDraft' | 'updateMessages' | 'deleteForever'>;
+export type CancelScheduledBackend = Pick<MailBackend, 'mode' | 'saveDraft' | 'updateMessages' | 'deleteForever' | 'cancelScheduled'>;
 
 /**
- * Demo only: live sends are already with the provider and cannot be cancelled yet (throws
- * `invalid:mode`). `MessagePatch` has no scheduled-time field and the demo backend refuses to
- * move outbound messages into Drafts (`invalid:folder`), so each scheduled message is re-saved
- * as a new draft (without a scheduled time, attachments kept) and the scheduled copy is
- * removed (moved to trash, then deleted forever). Messages outside Scheduled are ignored.
- * Resolves with the number of cancelled messages.
+ * Cancels every message in Scheduled; others are ignored. Resolves with the number cancelled.
+ *
+ * Live: each message is cancelled at the provider by `backend.cancelScheduled`, which moves it
+ * back to Drafts with its files. One at a time, so a failure stops before the next message and
+ * the error says why (for example `send:not-cancellable` when the provider has started sending).
+ *
+ * Demo: `MessagePatch` has no scheduled-time field and the demo backend refuses to move outbound
+ * messages into Drafts (`invalid:folder`), so each scheduled message is re-saved as a new draft
+ * (without a scheduled time, attachments kept) and the scheduled copy is removed (moved to trash,
+ * then deleted forever).
  */
 export async function cancelScheduledMessages(
   backend: CancelScheduledBackend,
   messages: readonly Message[],
 ): Promise<number> {
-  if (backend.mode === 'live') throw new Error('invalid:mode');
   const scheduled = messages.filter((m) => m.folder === 'scheduled');
+  if (backend.mode === 'live') {
+    if (!backend.cancelScheduled) throw new Error('invalid:mode');
+    for (const m of scheduled) await backend.cancelScheduled(m.id);
+    return scheduled.length;
+  }
   if (scheduled.length === 0) return 0;
   for (const m of scheduled) {
     await backend.saveDraft(scheduledToDraft(m));

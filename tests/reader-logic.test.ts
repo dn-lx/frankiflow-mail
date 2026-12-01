@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   MAX_TRANSLATE_CHARS,
   buildSnoozeOptions,
+  isSameLanguage,
   prepareTranslationText,
   primaryMoveAction,
 } from '../src/components/reader/reader-logic.ts';
@@ -100,5 +101,19 @@ describe('primaryMoveAction', () => {
 
   it('archives everywhere else', () => {
     assert.deepEqual(primaryMoveAction(false), { folder: 'archive', toastKey: 'reader.toast.archived' });
+  });
+});
+
+describe('isSameLanguage', () => {
+  it('matches the base language, ignoring case and region', () => {
+    assert.equal(isSameLanguage('en', 'en'), true);
+    assert.equal(isSameLanguage('EN-us', 'en'), true);
+    assert.equal(isSameLanguage('de_AT', 'de'), true);
+  });
+
+  it('is false for another language or no detection', () => {
+    assert.equal(isSameLanguage('de', 'en'), false);
+    assert.equal(isSameLanguage(undefined, 'en'), false);
+    assert.equal(isSameLanguage('', 'en'), false);
   });
 });

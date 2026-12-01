@@ -149,14 +149,14 @@ export function messagePatchToRow(patch: MessagePatch, now = new Date().toISOStr
 
 export function draftToRow(draft: Draft, mailbox: Mailbox, threadId: string | null): Row {
   // A draft's in_reply_to holds the parent's message id (not an RFC header) so a reopened
-  // draft still replies in its thread. Attachments are not saved: see the brief report.
+  // draft still replies in its thread. Files are stored separately (saveDraft, syncDraftFiles).
   return {
     account_id: mailbox.id, thread_id: threadId, direction: 'draft', folder: 'drafts',
     in_reply_to: draft.inReplyToMessageId || null,
     from_address: mailbox.address, to_addresses: draft.to, cc_addresses: draft.cc, bcc_addresses: draft.bcc,
     subject: draft.subject || '', text_body: draft.text || '', html_body: draft.html || '',
     preview: (draft.text || '').replace(/\s+/g, ' ').slice(0, 180),
-    is_read: true, updated_at: new Date().toISOString(),
+    is_read: true, has_attachments: draft.attachments.length > 0, updated_at: new Date().toISOString(),
   };
 }
 

@@ -29,12 +29,12 @@ describe('list logic', () => {
     assert.deepEqual(primaryActionFor('trash'), { target: 'inbox', labelKey: 'list.restore', icon: 'inbox' });
   });
 
-  it('offers cancel scheduled send only in demo mode', () => {
+  it('offers cancel scheduled send in both modes', () => {
     assert.equal(canCancelScheduled('scheduled', 'demo'), true);
-    assert.equal(canCancelScheduled('scheduled', 'live'), false);
+    assert.equal(canCancelScheduled('scheduled', 'live'), true);
     assert.equal(canCancelScheduled('inbox', 'demo'), false);
     assert.deepEqual(primaryActionFor('scheduled', 'demo'), { target: 'drafts', labelKey: 'list.cancelScheduled', icon: 'x' });
-    assert.equal(primaryActionFor('scheduled', 'live'), null);
+    assert.deepEqual(primaryActionFor('scheduled', 'live'), { target: 'drafts', labelKey: 'list.cancelScheduled', icon: 'x' });
     assert.deepEqual(primaryActionFor('inbox', 'live'), { target: 'archive', labelKey: 'list.archive', icon: 'archive' });
     assert.deepEqual(primaryActionFor('trash', 'live'), { target: 'inbox', labelKey: 'list.restore', icon: 'inbox' });
   });

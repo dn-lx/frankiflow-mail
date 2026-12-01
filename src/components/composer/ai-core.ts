@@ -107,14 +107,98 @@ export function nextSubject(current: string, aiSubject: string, useSubject: bool
 const PLAIN_TAGS = new Set(['P', 'BR', 'DIV']);
 
 /**
- * True when translating would lose something: the translation comes back as plain text, so
- * images and any formatting beyond plain paragraphs and line breaks would be removed.
+ * True when a plain-text translation would lose something: images and any formatting beyond
+ * plain paragraphs and line breaks. Such text is translated as HTML (`prepareHtmlTranslation`);
+ * only when that HTML is too long does the composer fall back to plain text and ask first.
  */
 export function translationIsLossy(ownHtml: string, win: DomWindow): boolean {
   const body = parse(ownHtml, win).body;
   return Array.from(body.querySelectorAll('*')).some(
     (el) => !PLAIN_TAGS.has(el.tagName) || el.attributes.length > 0,
   );
+}
+
+/**
+ * Stands in for an image while the HTML is translated; the translator keeps it as text. The tag
+ * is random per translation, so text the user typed never matches a token.
+ */
+const imageToken = (tag: string, index: number) => `[[ff-img-${tag}-${index}]]`;
+const imageTokenPattern = (tag: string) => new RegExp(String.raw`\[\[ff-img-${tag}-(\d+)\]\]`, 'g');
+
+function randomTag(): string {
+  return Math.random().toString(36).slice(2, 10).replace(/[^a-z0-9]/g, '') || 'x';
+}
+
+export interface HtmlTranslationInput {
+  /** The own HTML with every image replaced by a token. Sent with `format: 'html'`. */
+  html: string;
+  /** The original images (outer HTML), by token index. */
+  images: string[];
+  /** Random part of this translation's image tokens (a-z, 0-9). */
+  tag: string;
+}
+
+/**
+ * Prepares formatted own text for an HTML translation. Images are not sent (they can be large
+ * data URLs and are not text); each becomes a token that `restoreHtmlTranslation` puts back.
+ */
+export function prepareHtmlTranslation(ownHtml: string, win: DomWindow, tagForTests?: string): HtmlTranslationInput {
+  const body = parse(ownHtml, win).body;
+  let tag = tagForTests ?? randomTag();
+  while (body.textContent?.includes(`ff-img-${tag}-`)) tag = randomTag();
+  const images: string[] = [];
+  body.querySelectorAll('img').forEach((img) => {
+    const token = body.ownerDocument.createTextNode(imageToken(tag, images.length));
+    images.push(img.outerHTML);
+    img.replaceWith(token);
+  });
+  return { html: body.innerHTML.trim(), images, tag };
+}
+
+/**
+ * Puts the original images back into a translated (already sanitized) HTML body. Images the
+ * translation added are dropped; images whose token went missing are kept at the end, so no
+ * picture is lost.
+ */
+export function restoreHtmlTranslation(cleanHtml: string, input: Pick<HtmlTranslationInput, 'images' | 'tag'>, win: DomWindow): string {
+  const { images } = input;
+  const doc = parse(cleanHtml, win);
+  doc.body.querySelectorAll('img').forEach((img) => img.remove());
+  const imageNode = (index: number) => {
+    const template = doc.createElement('template');
+    template.innerHTML = images[index];
+    return template.content;
+  };
+  const used = new Set<number>();
+  const walker = doc.createTreeWalker(doc.body, 4 /* NodeFilter.SHOW_TEXT */);
+  const texts: Text[] = [];
+  while (walker.nextNode()) texts.push(walker.currentNode as Text);
+  for (const node of texts) {
+    const value = node.nodeValue ?? '';
+    const matches = Array.from(value.matchAll(imageTokenPattern(input.tag)));
+    if (!matches.length) continue;
+    const fragment = doc.createDocumentFragment();
+    let last = 0;
+    for (const match of matches) {
+      const at = match.index ?? 0;
+      fragment.append(value.slice(last, at));
+      const index = Number(match[1]);
+      if (index < images.length && !used.has(index)) {
+        used.add(index);
+        fragment.append(imageNode(index));
+      }
+      last = at + match[0].length;
+    }
+    fragment.append(value.slice(last));
+    node.replaceWith(fragment);
+  }
+  images.forEach((_, index) => {
+    if (used.has(index)) return;
+    const p = doc.createElement('p');
+    p.append(imageNode(index));
+    doc.body.append(p);
+  });
+  return doc.body.innerHTML;
 }
 
 /**

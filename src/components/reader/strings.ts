@@ -39,6 +39,7 @@ registerStrings({
   'reader.showOriginal': { de: 'Original anzeigen / Übersetzung ausblenden', en: 'Show original / Hide translation' },
   'reader.showTranslation': { de: 'Übersetzung anzeigen', en: 'Show translation' },
   'reader.nothingToTranslate': { de: 'Diese Nachricht enthält keinen Text zum Übersetzen.', en: 'This message has no text to translate.' },
+  'reader.alreadyInLanguage': { de: 'Diese Nachricht ist bereits auf {language}.', en: 'This message is already in {language}.' },
   'reader.translationTruncated': { de: 'Nur der erste Teil der Nachricht wurde übersetzt.', en: 'Only the first part of the message was translated.' },
   'reader.downloadAll': { de: 'Alle herunterladen', en: 'Download all' },
 

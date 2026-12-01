@@ -441,3 +441,16 @@ test("missing API key does not consume a rate-limit slot", async () => {
   envMap.GEMINI_API_KEY = "secret-gemini-key";
   assert.equal((await request(valid)).status, 200);
 });
+
+test("translate format html asks the model to keep tags and image tokens", () => {
+  const html = buildTranslatePayload({ text: "<p>Hola</p>", targetLanguage: "en", format: "html" });
+  assert.match(html.contents[0].parts[0].text, /The email is HTML\..*\[\[ff-img-0\]\]/);
+  const plain = buildTranslatePayload({ text: "Hola", targetLanguage: "en" });
+  assert.doesNotMatch(plain.contents[0].parts[0].text, /The email is HTML/);
+});
+
+test("translate rejects an unknown format", async () => {
+  const { request } = makeFixture();
+  const res = await request({ action: "translate", text: "Hola", targetLanguage: "en", format: "pdf" });
+  assert.equal(res.status, 400);
+});

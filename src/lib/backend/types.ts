@@ -34,7 +34,8 @@ export interface AiGenerateRequest {
   currentDraft?: string;          // plain text of the current body, cut to 8000 chars
 }
 export interface AiDraft { subject: string; text: string }   // plain text; the UI turns it into HTML
-export interface AiTranslateRequest { text: string; targetLanguage: string } // text 1..20000 chars
+// text 1..20000 chars. format 'html': text is HTML, the translation keeps its tags (the caller sanitizes the result).
+export interface AiTranslateRequest { text: string; targetLanguage: string; format?: 'text' | 'html' }
 export interface AiTranslation { text: string; detectedLanguage?: string }
 export interface UserSession { userId: string; email: string; role: 'admin' | 'member'; mode: 'demo' | 'live' }
 export interface Settings { theme: 'system' | 'light' | 'dark'; density: 'comfortable' | 'compact'; readingPane: 'right' | 'bottom' | 'off'; conversationView: boolean; loadRemoteImages: 'ask' | 'always'; undoSendSeconds: 0 | 5 | 10; language: 'de' | 'en' }
@@ -64,6 +65,12 @@ export interface MailBackend {
   // compose
   saveDraft(d: Draft): Promise<{ id: string }>; deleteDraft(id: string): Promise<void>;
   send(d: Draft): Promise<SendResult>;
+  /**
+   * Live only: cancels a scheduled send at the provider and moves the message back to Drafts
+   * (files kept). Errors: send:not-cancellable|not-scheduled|cancel-failed|cancel-unsaved, auth:*,
+   * permission:denied, network:offline. The demo backend cancels with drafts instead (cancelScheduled.ts).
+   */
+  cancelScheduled?(messageId: string): Promise<void>;
   attachmentUrl(a: AttachmentMeta): Promise<string>;
   suggestContacts(prefix: string): Promise<Contact[]>;
   // settings

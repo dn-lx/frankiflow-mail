@@ -17,11 +17,11 @@ export type BackendMode = 'demo' | 'live';
 export interface PrimaryAction { target: ConcreteFolder; labelKey: string; icon: PrimaryActionIcon }
 
 /**
- * "Cancel scheduled send" (back to Drafts) only exists in demo mode: in live mode the
- * scheduled mail is already with the provider and cannot be cancelled yet.
+ * "Cancel scheduled send" (back to Drafts) in the Scheduled folder. Live mode cancels at the
+ * provider (send-mail `cancel-scheduled`); `mode` stays a parameter for callers and tests.
  */
-export function canCancelScheduled(folder: Folder, mode: BackendMode): boolean {
-  return folder === 'scheduled' && mode === 'demo';
+export function canCancelScheduled(folder: Folder, _mode: BackendMode): boolean {
+  return folder === 'scheduled';
 }
 
 /**

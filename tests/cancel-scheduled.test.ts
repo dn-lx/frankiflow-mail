@@ -69,7 +69,25 @@ describe('cancelScheduledMessages', () => {
     assert.deepEqual(r.calls, []);
   });
 
-  it('refuses live mode without touching the backend', async () => {
+  it('cancels each scheduled message at the provider in live mode, one at a time', async () => {
+    const r = recorder('live');
+    const cancelled: string[] = [];
+    r.backend.cancelScheduled = async (id) => { cancelled.push(id); };
+    const n = await cancelScheduledMessages(r.backend, [message(), message({ id: 'm2' }), message({ id: 'm3', folder: 'inbox' })]);
+    assert.equal(n, 2);
+    assert.deepEqual(cancelled, ['m1', 'm2']);
+    assert.deepEqual(r.calls, []);
+  });
+
+  it('stops at the first provider failure in live mode', async () => {
+    const r = recorder('live');
+    const cancelled: string[] = [];
+    r.backend.cancelScheduled = async (id) => { cancelled.push(id); throw new Error('send:not-cancellable'); };
+    await assert.rejects(cancelScheduledMessages(r.backend, [message(), message({ id: 'm2' })]), { message: 'send:not-cancellable' });
+    assert.deepEqual(cancelled, ['m1']);
+  });
+
+  it('refuses live mode without a cancelScheduled method, without touching the backend', async () => {
     const r = recorder('live');
     await assert.rejects(cancelScheduledMessages(r.backend, [message()]), { message: 'invalid:mode' });
     assert.deepEqual(r.calls, []);

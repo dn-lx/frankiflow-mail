@@ -236,6 +236,39 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
         if (!apiKey) throw new HttpError("Mail provider is not configured.", 503);
         return json(await recoverAttachments(admin, new Resend(apiKey), message, fetchImpl));
       }
+      if (body.action === "cancel-scheduled") {
+        if (typeof body.message_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.message_id)) throw new HttpError("A valid internal message ID is required.");
+        // Read through RLS: the caller must see the message and be allowed to send from its account.
+        const message = checked(await client.from("frankiflow_mail_messages").select("id,account_id,direction,folder,provider_message_id,resend_email_id").eq("id", body.message_id).maybeSingle());
+        if (!message) throw new HttpError("Message not found or access denied.", 404);
+        const emailId = message.resend_email_id || message.provider_message_id;
+        if (message.direction !== "outbound" || message.folder !== "scheduled" || !emailId) throw new HttpError("send:not-scheduled", 409);
+        if (!checked(await client.rpc("frankiflow_mail_can_send_from_account", { p_account_id: message.account_id }))) throw new HttpError("Sending from this account is not permitted.", 403);
+        const apiKey = env("RESEND_API_KEY");
+        if (!apiKey) throw new HttpError("Mail provider is not configured.", 503);
+        const resend = new Resend(apiKey);
+        let cancelled;
+        try { cancelled = await resend.emails.cancel(emailId); }
+        catch { throw new HttpError("send:cancel-failed", 502); }
+        // A 4xx can mean an earlier cancel went through but the move to Drafts failed: finish that move.
+        const alreadyCancelled = async () => {
+          try { return (await resend.emails.get(emailId))?.data?.last_event === "canceled"; } catch { return false; }
+        };
+        const status = Number(cancelled?.error?.statusCode);
+        if (cancelled?.error && !(status >= 400 && status < 500 && await alreadyCancelled())) {
+          // A 4xx means the provider will not cancel (already sending or sent); anything else is unknown.
+          throw new HttpError(status >= 400 && status < 500 ? "send:not-cancellable" : "send:cancel-failed", status >= 400 && status < 500 ? 409 : 502);
+        }
+        // Back to Drafts with its archived files; a later send creates a new provider email.
+        const saved = await client.from("frankiflow_mail_messages").update({ folder: "drafts", direction: "draft", scheduled_at: null, sent_at: null,
+          provider_message_id: null, resend_email_id: null, updated_at: new Date().toISOString() })
+          .eq("id", message.id).eq("folder", "scheduled").select("id").maybeSingle();
+        if (saved.error || !saved.data) {
+          logger.error("Scheduled send cancelled, but the message could not be moved to Drafts", { correlationId });
+          return json({ ok: true, mail_message_id: message.id, warning: "send:cancel-unsaved" });
+        }
+        return json({ ok: true, mail_message_id: message.id });
+      }
       if (body.action) throw new HttpError("Unknown mail action.");
       const to = asArray(body.to), cc = asArray(body.cc), bcc = asArray(body.bcc);
       if (to.length + cc.length + bcc.length > MAX_RECIPIENTS) throw new HttpError("Too many recipients (maximum 50).", 400);

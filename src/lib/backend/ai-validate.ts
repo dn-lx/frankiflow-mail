@@ -28,5 +28,6 @@ export function validateGenerate(req: AiGenerateRequest): AiGenerateRequest {
 export function validateTranslate(req: AiTranslateRequest): AiTranslateRequest {
   const value = typeof req?.text === 'string' ? req.text : '';
   if (!value.trim() || value.length > AI_LIMITS.translate || !LANGUAGE.test(String(req.targetLanguage))) throw invalid();
-  return { text: value, targetLanguage: req.targetLanguage };
+  if (req.format !== undefined && req.format !== 'text' && req.format !== 'html') throw invalid();
+  return { text: value, targetLanguage: req.targetLanguage, ...(req.format === 'html' ? { format: 'html' as const } : {}) };
 }

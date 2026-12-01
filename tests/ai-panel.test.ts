@@ -12,8 +12,10 @@ import {
   canApplyTranslation,
   isBlankHtml,
   nextSubject,
+  prepareHtmlTranslation,
   quotedHtml,
   replaceOwn,
+  restoreHtmlTranslation,
   splitBody,
   translationIsLossy,
 } from '../src/components/composer/ai-core.ts';
@@ -132,5 +134,44 @@ describe('translate draft', () => {
     assert.equal(translationIsLossy('<ul><li>a</li></ul>', win), true);
     assert.equal(translationIsLossy('<p><a href="https://x.de">x</a></p>', win), true);
     assert.equal(translationIsLossy('<p style="color:red">x</p>', win), true);
+  });
+});
+
+describe('HTML translation keeps formatting and images', () => {
+  const IMG = '<img src="data:image/png;base64,AAAA" alt="logo">';
+
+  it('replaces images with tokens and keeps the tags', () => {
+    const prepared = prepareHtmlTranslation(`<p><b>Hallo</b> ${IMG} Welt</p>`, win, 'k3');
+    assert.equal(prepared.html, '<p><b>Hallo</b> [[ff-img-k3-0]] Welt</p>');
+    assert.deepEqual(prepared.images, [IMG]);
+    assert.equal(prepared.tag, 'k3');
+  });
+
+  it('puts the images back where the tokens are', () => {
+    const out = restoreHtmlTranslation('<p><b>Hello</b> [[ff-img-k3-0]] world</p>', { images: [IMG], tag: 'k3' }, win);
+    assert.equal(out, `<p><b>Hello</b> ${IMG} world</p>`);
+  });
+
+  it('drops images the translation added and keeps lost ones at the end', () => {
+    const out = restoreHtmlTranslation('<p>Hello <img src="https://evil.example/x.png"></p>', { images: [IMG], tag: 'k3' }, win);
+    assert.equal(out, `<p>Hello </p><p>${IMG}</p>`);
+  });
+
+  it('leaves token-like text the user typed alone', () => {
+    const prepared = prepareHtmlTranslation(`<p>[[ff-img-0]] ${IMG}</p>`, win);
+    assert.notEqual(prepared.tag, '0');
+    const out = restoreHtmlTranslation(prepared.html, prepared, win);
+    assert.equal(out, `<p>[[ff-img-0]] ${IMG}</p>`);
+  });
+
+  it('picks another tag when the text already contains one', () => {
+    const prepared = prepareHtmlTranslation(`<p>[[ff-img-k3-0]] ${IMG}</p>`, win, 'k3');
+    assert.notEqual(prepared.tag, 'k3');
+    assert.equal(restoreHtmlTranslation(prepared.html, prepared, win), `<p>[[ff-img-k3-0]] ${IMG}</p>`);
+  });
+
+  it('uses each image once and ignores unknown tokens', () => {
+    const out = restoreHtmlTranslation('<p>[[ff-img-k3-0]][[ff-img-k3-0]][[ff-img-k3-7]]</p>', { images: [IMG], tag: 'k3' }, win);
+    assert.equal(out, `<p>${IMG}</p>`);
   });
 });

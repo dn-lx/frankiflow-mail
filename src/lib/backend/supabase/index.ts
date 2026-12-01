@@ -449,6 +449,135 @@ export function createSupabaseBackend(): MailBackend {
     return { filename, contentType, content: encodeBytes(new Uint8Array(await blob.arrayBuffer())) };
   }
 
+  // Files already stored for a draft, so autosave does not upload or copy them again.
+  // Per draft id: the attachment ids a file was stored under (a file listed twice is stored twice).
+  const storedBlobs = new WeakMap<Blob, Map<string, string[]>>();
+  const storedCopies = new Map<string, string[]>(); // `${draftId}|${messageId}/${attachmentId}`
+  // Draft saves, deletes and the send clean-up run one at a time: an autosave uploading a
+  // file must not overlap with the same draft being deleted, nor upload a new file twice.
+  let draftQueue: Promise<unknown> = Promise.resolve();
+  function serialized<T>(task: () => Promise<T>): Promise<T> {
+    const run = draftQueue.then(task);
+    draftQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  /**
+   * Removes a draft's stored files: storage objects first (their delete policy finds them through
+   * the row), then the rows. A failed storage delete keeps the rows, so a later save can retry.
+   */
+  async function removeDraftFiles(files: Row[]): Promise<void> {
+    if (!files.length) return;
+    const paths = files.map(file => string(file.storage_path)).filter(Boolean);
+    for (let first = 0; first < paths.length; first += PAGE_SIZE) {
+      await checked(supabase.storage.from(ATTACHMENT_BUCKET).remove(paths.slice(first, first + PAGE_SIZE)));
+    }
+    await checked(supabase.from(TABLE.attachments).delete().in('id', files.map(file => string(file.id))));
+  }
+
+  /**
+   * Makes the draft's stored files match `files`: keeps its own files that are still listed,
+   * uploads new files, copies files of other messages (forwarding) and removes the rest.
+   */
+  async function syncDraftFiles(draftId: string, accountId: string, files: Draft['attachments']): Promise<void> {
+    const existing = await readRows(supabase.from(TABLE.attachments).select('id,storage_path').eq('message_id', draftId));
+    const existingIds = new Set(existing.map(file => string(file.id)));
+    const keep = new Set<string>();
+    for (const file of files) {
+      if (!('data' in file) && file.messageId === draftId) {
+        if (existingIds.has(file.id)) keep.add(file.id);
+        continue;
+      }
+      const copyKey = 'data' in file ? '' : `${draftId}|${file.messageId}/${file.id}`;
+      const cachedIds = ('data' in file ? storedBlobs.get(file.data)?.get(draftId) : storedCopies.get(copyKey)) ?? [];
+      const cached = cachedIds.find(id => existingIds.has(id) && !keep.has(id));
+      if (cached) {
+        keep.add(cached);
+        continue;
+      }
+      const attachmentId = crypto.randomUUID();
+      const storagePath = `${accountId}/${draftId}/${attachmentId}`;
+      let filename = file.filename;
+      let contentType = file.contentType || 'application/octet-stream';
+      let size = file.size;
+      let sourcePath = '';
+      if ('data' in file) {
+        if (file.data.size > MAX_FILE) throw new Error('send:failed');
+        size = file.data.size;
+      } else {
+        const source = await storedAttachment(file);
+        sourcePath = string(source.storage_path);
+        if (!sourcePath) throw new Error('not-found');
+        filename = string(source.filename) || filename;
+        contentType = string(source.content_type) || contentType;
+        size = Number(source.size_bytes) || size;
+      }
+      // Row first: the storage policies look up the file through it.
+      await checked(supabase.from(TABLE.attachments).insert({
+        id: attachmentId, message_id: draftId, filename, content_type: contentType, size_bytes: size, storage_path: storagePath,
+      }));
+      // On failure the row stays: the upload may have gone through, and the storage delete policy
+      // needs the row. The next save does not list it and removes file and row together.
+      if ('data' in file) {
+        await checked(supabase.storage.from(ATTACHMENT_BUCKET).upload(storagePath, file.data, { contentType, upsert: false }));
+      } else {
+        await checked(supabase.storage.from(ATTACHMENT_BUCKET).copy(sourcePath, storagePath));
+      }
+      if ('data' in file) {
+        const byDraft = storedBlobs.get(file.data) ?? new Map<string, string[]>();
+        byDraft.set(draftId, [...(byDraft.get(draftId) ?? []), attachmentId]);
+        storedBlobs.set(file.data, byDraft);
+      } else storedCopies.set(copyKey, [...(storedCopies.get(copyKey) ?? []), attachmentId]);
+      keep.add(attachmentId);
+    }
+    await removeDraftFiles(existing.filter(file => !keep.has(string(file.id))));
+  }
+
+  /**
+   * Deletes a draft with its files. Resolves with false when there was no such draft. When the
+   * files cannot be removed the draft is still deleted (the user asked for it); the files stay
+   * as harmless orphans.
+   */
+  async function removeDraft(id: string): Promise<boolean> {
+    const files = await readRows(supabase.from(TABLE.attachments).select('id,storage_path').eq('message_id', id));
+    if (files.length) {
+      const draft = await readRow(supabase.from(TABLE.messages).select('id').eq('id', id).eq('folder', 'drafts').maybeSingle());
+      if (draft) {
+        try { await removeDraftFiles(files); }
+        catch (error) { console.warn('Draft files could not be removed:', errorFor(error).message); }
+      }
+    }
+    const deleted = await readRows(supabase.from(TABLE.messages).delete().eq('id', id).eq('folder', 'drafts').select('id'));
+    return deleted.length > 0;
+  }
+
+  async function saveDraftNow(draft: Draft): Promise<{ id: string }> {
+    const auth = await requireSession();
+    const mailboxes = await mailboxesFor(auth.user.userId);
+    // Never save into a different mailbox than the one chosen.
+    const mailbox = mailboxes.find(m => m.id === draft.mailboxId);
+    if (!mailbox) throw new Error('permission:denied');
+    const context = await draftContext(draft);
+    let threadId = string(context.reply?.thread_id) || string(context.existing?.thread_id) || null;
+    if (context.reply && !threadId) threadId = await threadForParent(context.reply, draft.subject);
+    // Check new files before anything is written, so a too large file changes nothing.
+    if (draft.attachments.length > 14 || draft.attachments.some(file => 'data' in file && file.data.size > MAX_FILE)) {
+      throw new Error('send:failed');
+    }
+    const value = draftToRow(draft, mailbox, threadId);
+    const saved = required(await readRow(draft.id
+      ? supabase.from(TABLE.messages).update(value).eq('id', draft.id).eq('folder', 'drafts').select('id').single()
+      : supabase.from(TABLE.messages).insert(value).select('id').single()));
+    const id = string(saved.id);
+    try { await syncDraftFiles(id, mailbox.id, draft.attachments); }
+    catch (error) {
+      // The caller never learns a new draft's id when this throws: remove it so the retry does not duplicate it.
+      if (!draft.id) await removeDraft(id).catch(() => false);
+      throw error;
+    } finally { notify(); }
+    return { id };
+  }
+
   async function rememberContacts(emails: string[]): Promise<void> {
     for (const email of emails) {
       const existing = await readRow(supabase.from(TABLE.contacts).select('id,use_count')
@@ -513,7 +642,7 @@ export function createSupabaseBackend(): MailBackend {
       // `warning`: accepted, but the Edge Function could not move it to Sent.
       let warning: string | undefined = payload.warning ? 'send:sent-status' : undefined;
       const housekeeping: Promise<unknown>[] = [];
-      if (draft.id) housekeeping.push(checked(supabase.from(TABLE.messages).delete().eq('id', draft.id).eq('folder', 'drafts')));
+      if (draft.id) { const draftId = draft.id; housekeeping.push(serialized(() => removeDraft(draftId))); }
       housekeeping.push(rememberContacts(draft.to));
       const threadId = string(payload.thread_id);
       if (context.reply && !string(context.reply.thread_id) && threadId) {
@@ -822,29 +951,40 @@ export function createSupabaseBackend(): MailBackend {
       if (!deleted.length) throw new Error('not-found');
       notify();
     },
-    async saveDraft(draft) {
-      const auth = await requireSession();
-      const mailboxes = await mailboxesFor(auth.user.userId);
-      // Never save into a different mailbox than the one chosen.
-      const mailbox = mailboxes.find(m => m.id === draft.mailboxId);
-      if (!mailbox) throw new Error('permission:denied');
-      const context = await draftContext(draft);
-      let threadId = string(context.reply?.thread_id) || string(context.existing?.thread_id) || null;
-      if (context.reply && !threadId) threadId = await threadForParent(context.reply, draft.subject);
-      const value = draftToRow(draft, mailbox, threadId);
-      const saved = required(await readRow(draft.id
-        ? supabase.from(TABLE.messages).update(value).eq('id', draft.id).eq('folder', 'drafts').select('id').single()
-        : supabase.from(TABLE.messages).insert(value).select('id').single()));
-      notify();
-      return { id: string(saved.id) };
+    saveDraft(draft) {
+      return serialized(() => saveDraftNow(draft));
     },
     async deleteDraft(id) {
       await requireSession();
-      const deleted = await readRows(supabase.from(TABLE.messages).delete().eq('id', id).eq('folder', 'drafts').select('id'));
-      if (!deleted.length) throw new Error('not-found');
+      if (!await serialized(() => removeDraft(id))) throw new Error('not-found');
       notify();
     },
     send,
+    async cancelScheduled(messageId) {
+      if (offline()) throw new Error('network:offline');
+      const auth = await requireSession();
+      let response: Response;
+      try {
+        response = await fetch(CONFIG.sendFunctionUrl, {
+          method: 'POST', headers: { 'Content-Type': 'application/json',
+            Authorization: `Bearer ${auth.session.access_token}`, apikey: CONFIG.supabasePublishableKey },
+          body: JSON.stringify({ action: 'cancel-scheduled', message_id: messageId }),
+        });
+      } catch { throw new Error('send:cancel-failed'); }
+      let payload: Row = {};
+      try { payload = row(JSON.parse(await response.text())); } catch { /* handled by the status below */ }
+      if (response.ok && payload.ok === true) {
+        notify();
+        if (payload.warning === 'send:cancel-unsaved') throw new Error('send:cancel-unsaved');
+        return;
+      }
+      const code = string(payload.error);
+      throw new Error(response.status === 401 ? 'auth:required'
+        : response.status === 403 ? 'permission:denied'
+        : response.status === 404 ? 'not-found'
+        : code === 'send:not-cancellable' || code === 'send:not-scheduled' ? code
+        : 'send:cancel-failed');
+    },
     async attachmentUrl(attachment) {
       await requireSession();
       const file = await storedAttachment(attachment);
