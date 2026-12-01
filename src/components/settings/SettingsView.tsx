@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Mailbox, Settings, Signature, Template } from '@/lib/backend/types';
@@ -11,6 +11,7 @@ import {
   Button,
   Dialog,
   EmptyState,
+  Icon,
   Select,
   Skeleton,
   Switch,
@@ -19,7 +20,7 @@ import {
 } from '@/components/ui';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { RichEditor } from './RichEditor';
-import { escapeHtml, evaluatePasswordStrength, sanitizeEditorHtml } from './sanitize';
+import { escapeHtml, evaluatePasswordStrength, passwordMinLength, sanitizeEditorHtml } from './sanitize';
 import './strings';
 import styles from './SettingsView.module.css';
 
@@ -68,6 +69,18 @@ const SHORTCUTS_LIST: { keys: string[]; labelKey: string }[] = [
   { keys: ['Ctrl/⌘', 'Enter'], labelKey: 'settings.shortcuts.send' },
 ];
 
+/** history.state key of the entry that guards unsaved changes against browser Back. */
+const GUARD_KEY = 'ffSettingsGuard';
+
+function isGuardState(state: unknown): boolean {
+  return !!(state && typeof state === 'object' && (state as Record<string, unknown>)[GUARD_KEY]);
+}
+
+/** Pushes the guard entry (same URL, keeps the router's state so Next.js handles it). */
+function pushGuardEntry(): void {
+  window.history.pushState({ ...(window.history.state ?? {}), [GUARD_KEY]: true }, '', window.location.href);
+}
+
 function stripHtmlPreview(html: string): string {
   const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   return text.length > 120 ? `${text.slice(0, 117)}…` : text;
@@ -110,8 +123,21 @@ export function SettingsView() {
   // Unsaved changes leave confirmation dialog
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [pendingExit, setPendingExit] = useState<
-    { type: 'href'; href: string } | { type: 'signout' } | null
+    { type: 'href'; href: string } | { type: 'signout' } | { type: 'back' } | null
   >(null);
+  /** Set once the user chose to leave, so the unload / Back guards stand down. */
+  const leavingRef = useRef(false);
+  const backFallbackTimer = useRef<number | undefined>(undefined);
+  /** True while this page has its (single) Back-guard history entry on top. */
+  const guardArmedRef = useRef(false);
+  /** True while history.back() removes the guard entry after the form became clean. */
+  const disarmingRef = useRef(false);
+
+  // Short "Saved" status after an instant setting change.
+  const [savedFlash, setSavedFlash] = useState(false);
+  const savedTimer = useRef<number | undefined>(undefined);
+
+  const minPasswordLength = passwordMinLength(mode);
 
   const loadAuxData = useCallback(async () => {
     if (!session) {
@@ -167,12 +193,62 @@ export function SettingsView() {
   useEffect(() => {
     if (!hasUnsavedChanges) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (leavingRef.current) return;
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasUnsavedChanges]);
+
+  // Browser Back: while there are unsaved changes, one guard history entry sits on top of this page.
+  // Going back from it lands on this page again (same URL); the guard is re-armed and the leave
+  // dialog asks first. "Discard" then goes back past both entries. Once the form is clean again
+  // (saved or discarded), the guard entry is removed, so Back leaves the page at once.
+  const dirtyRef = useRef(hasUnsavedChanges);
+  dirtyRef.current = hasUnsavedChanges;
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      if (disarmingRef.current) {
+        // The guard entry is gone. If the form got dirty again meanwhile, put one back silently.
+        disarmingRef.current = false;
+        if (dirtyRef.current && !leavingRef.current) {
+          pushGuardEntry();
+          guardArmedRef.current = true;
+        }
+        return;
+      }
+      if (!guardArmedRef.current || leavingRef.current || isGuardState(e.state)) return;
+      pushGuardEntry();
+      setPendingExit({ type: 'back' });
+      setLeaveDialogOpen(true);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (leavingRef.current || disarmingRef.current) return;
+    if (hasUnsavedChanges) {
+      if (guardArmedRef.current) return;
+      if (!isGuardState(window.history.state)) pushGuardEntry();
+      guardArmedRef.current = true;
+    } else if (guardArmedRef.current) {
+      guardArmedRef.current = false;
+      if (isGuardState(window.history.state)) {
+        disarmingRef.current = true;
+        window.history.back();
+      }
+    }
+  }, [hasUnsavedChanges]);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(savedTimer.current);
+      window.clearTimeout(backFallbackTimer.current);
+    },
+    [],
+  );
 
   const handleNavigateClick = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (hasUnsavedChanges) {
@@ -184,12 +260,13 @@ export function SettingsView() {
 
   const handleImmediateSetting = async (patch: Partial<Settings>) => {
     const nextLang = patch.language ?? lang;
-    try {
-      await setSettings(patch);
-      toast({ message: translate(nextLang, 'settings.savedToast'), tone: 'success' });
-    } catch {
-      toast({ message: translate(lang, 'common.error'), tone: 'error' });
-    }
+    // Never rejects; on failure the provider rolled the value back and showed an error toast.
+    const saved = await setSettings(patch);
+    if (!saved) return;
+    toast({ message: translate(nextLang, 'settings.savedToast'), tone: 'success' });
+    setSavedFlash(true);
+    window.clearTimeout(savedTimer.current);
+    savedTimer.current = window.setTimeout(() => setSavedFlash(false), 2000);
   };
 
   const activeSigDraft = selectedMailboxId ? sigDrafts[selectedMailboxId] : undefined;
@@ -319,8 +396,7 @@ export function SettingsView() {
   const handleChangePassword = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setPasswordError(null);
-    const minLength = mode === 'live' ? 12 : 8;
-    if (newPassword.length < minLength) {
+    if (newPassword.length < minPasswordLength) {
       setPasswordError(
         t(mode === 'live' ? 'settings.account.passwordTooShortLive' : 'settings.account.passwordTooShort'),
       );
@@ -384,7 +460,7 @@ export function SettingsView() {
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const strength = evaluatePasswordStrength(newPassword);
+  const strength = evaluatePasswordStrength(newPassword, minPasswordLength);
 
   return (
     <div className={styles.page}>
@@ -394,8 +470,16 @@ export function SettingsView() {
             <Link prefetch={false} href="/mail/" className={styles.backLink} onClick={(e) => handleNavigateClick(e, '/mail/')}>
               ← {t('settings.backToMail')}
             </Link>
-            {hasUnsavedChanges && (
+            {hasUnsavedChanges ? (
               <Badge tone="warning">{t('settings.unsavedBadge')}</Badge>
+            ) : (
+              savedFlash && (
+                // Visual only: the toast already announces the save to screen readers.
+                <span className={styles.savedStatus} aria-hidden="true">
+                  <Icon name="check" size={14} />
+                  {t('settings.savedShort')}
+                </span>
+              )
             )}
           </div>
           <div className={styles.titleBlock}>
@@ -856,7 +940,7 @@ export function SettingsView() {
 
             <form className={styles.passwordForm} onSubmit={handleChangePassword} noValidate>
               <h3 className={styles.subHeading}>{t('settings.account.passwordHeading')}</h3>
-              <p className={styles.sectionDesc}>{t('settings.account.passwordMinHint')}</p>
+              <p className={styles.sectionDesc}>{t('settings.account.passwordMinHint', { min: minPasswordLength })}</p>
 
               {passwordError && (
                 <div className={styles.inlineError} role="alert">
@@ -905,7 +989,7 @@ export function SettingsView() {
                     />
                   </div>
                   <span className={styles.strengthText}>
-                    {t('settings.account.strengthLabel', { level: t(strength.key) })}
+                    {t('settings.account.strengthLabel', { level: t(strength.key, { min: minPasswordLength }) })}
                   </span>
                 </div>
               )}
@@ -1008,6 +1092,11 @@ export function SettingsView() {
                 setPendingExit(null);
                 if (exit?.type === 'signout') {
                   void performSignOut();
+                } else if (exit?.type === 'back') {
+                  // Past the guard entry and this page. If there is no earlier entry, go to the mailbox.
+                  leavingRef.current = true;
+                  window.history.go(-2);
+                  backFallbackTimer.current = window.setTimeout(() => router.push('/mail/'), 500);
                 } else {
                   router.push(exit?.href ?? '/mail/');
                 }

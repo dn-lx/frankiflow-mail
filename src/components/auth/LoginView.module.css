@@ -234,3 +234,23 @@
     min-height: 44px;
   }
 }
+
+@media (pointer: coarse) {
+  .langBtn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Language could not be saved: small error under the switch. */
+.cardTop {
+  flex-wrap: wrap;
+}
+
+.langError {
+  flex-basis: 100%;
+  margin: var(--space-1) 0 0;
+  text-align: end;
+  font-size: var(--font-size-sm);
+  color: var(--color-danger);
+}

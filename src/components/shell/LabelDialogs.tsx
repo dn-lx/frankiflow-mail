@@ -19,14 +19,27 @@ export const LABEL_COLORS: readonly { id: string; color: string }[] = [
 ];
 
 export function CreateLabelDialog({ labels, onClose, onCreated }: { labels: Label[]; onClose: () => void; onCreated: (l: Label) => void }) {
+  return <LabelFormDialog labels={labels} onClose={onClose} onSaved={onCreated} />;
+}
+
+/** Rename / recolour an existing label (backend.updateLabel). */
+export function EditLabelDialog({ label, labels, onClose, onSaved }: { label: Label; labels: Label[]; onClose: () => void; onSaved: (l: Label) => void }) {
+  return <LabelFormDialog label={label} labels={labels} onClose={onClose} onSaved={onSaved} />;
+}
+
+function LabelFormDialog({ label, labels, onClose, onSaved }: { label?: Label; labels: Label[]; onClose: () => void; onSaved: (l: Label) => void }) {
   const { backend, t, lang } = useApp();
   const toast = useToast();
   const formId = useId();
   const groupId = useId();
-  const [name, setName] = useState('');
-  const [color, setColor] = useState(LABEL_COLORS[0]!.color);
+  const [name, setName] = useState(label?.name ?? '');
+  const [color, setColor] = useState(label?.color ?? LABEL_COLORS[0]!.color);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // A custom colour of an existing label stays selectable.
+  const colors = label && !LABEL_COLORS.some((c) => c.color.toLowerCase() === label.color.toLowerCase())
+    ? [...LABEL_COLORS, { id: 'current', color: label.color }]
+    : LABEL_COLORS;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -35,15 +48,28 @@ export function CreateLabelDialog({ labels, onClose, onCreated }: { labels: Labe
       setError(t('shell.labelNameRequired'));
       return;
     }
-    if (labels.some((l) => l.name.toLowerCase() === trimmed.toLowerCase())) {
+    if (labels.some((l) => l.id !== label?.id && l.name.toLowerCase() === trimmed.toLowerCase())) {
       setError(t('shell.labelNameTaken'));
+      return;
+    }
+    if (label && trimmed === label.name && color === label.color) {
+      onClose();
       return;
     }
     setBusy(true);
     try {
-      const created = await backend.createLabel(trimmed, color);
-      toast({ tone: 'success', message: t('shell.labelCreated', { name: created.name }) });
-      onCreated(created);
+      if (label) {
+        const patch: { name?: string; color?: string } = {};
+        if (trimmed !== label.name) patch.name = trimmed;
+        if (color !== label.color) patch.color = color;
+        const updated = await backend.updateLabel(label.id, patch);
+        toast({ tone: 'success', message: t('shell.labelUpdated', { name: updated.name }) });
+        onSaved(updated);
+      } else {
+        const created = await backend.createLabel(trimmed, color);
+        toast({ tone: 'success', message: t('shell.labelCreated', { name: created.name }) });
+        onSaved(created);
+      }
       onClose();
     } catch (err) {
       setError(describeError(lang, err));
@@ -56,7 +82,7 @@ export function CreateLabelDialog({ labels, onClose, onCreated }: { labels: Labe
     <Dialog
       open
       onClose={onClose}
-      title={t('shell.labelCreate')}
+      title={label ? t('shell.labelEditTitle') : t('shell.labelCreate')}
       size="sm"
       closeLabel={t('common.close')}
       footer={
@@ -88,7 +114,7 @@ export function CreateLabelDialog({ labels, onClose, onCreated }: { labels: Labe
             {t('shell.labelColor')}
           </legend>
           <div className={styles.swatches}>
-            {LABEL_COLORS.map((c) => (
+            {colors.map((c) => (
               <label key={c.id} className={styles.swatch} style={{ '--swatch': c.color } as CSSProperties} title={t(`shell.color.${c.id}`)}>
                 <input
                   type="radio"

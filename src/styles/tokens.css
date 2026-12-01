@@ -50,6 +50,11 @@
   --color-danger-hover: #9a1d13;
   --color-danger-subtle: #fdecea;
   --color-on-danger: #ffffff;
+  /* Softer destructive button (dark themes); light keeps the solid danger look. */
+  --color-danger-soft-bg: var(--color-danger);
+  --color-danger-soft-hover: var(--color-danger-hover);
+  --color-danger-soft-text: var(--color-on-danger);
+  --color-danger-soft-border: transparent;
   --color-warning: #8a5300;
   --color-warning-subtle: #fff4e0;
   /* DEMO badge: #7A4A00 on #FFF1D6 ≈ 6.7:1 */
@@ -68,6 +73,8 @@
   --color-scrollbar-hover: #9aa3af;
   --color-skeleton: #e6e9ee;
   --color-skeleton-shine: #f1f3f6;
+  /* Light "paper" behind rendered mail HTML (newsletters assume a white page). */
+  --color-paper: #ffffff;
 
   /* Radii */
   --radius: 10px;
@@ -198,6 +205,10 @@
   --color-danger-hover: #f5a39c;
   --color-danger-subtle: #3a1f1e;
   --color-on-danger: #1b0605;
+  --color-danger-soft-bg: #3a1f1e;
+  --color-danger-soft-hover: #4d2624;
+  --color-danger-soft-text: #fecaca;
+  --color-danger-soft-border: #8c3a37;
   --color-warning: #e8b45a;
   --color-warning-subtle: #3a2e17;
   /* DEMO badge: #F0C674 on #3A2E17 ≈ 8.2:1 */
@@ -212,6 +223,7 @@
   --color-scrollbar-hover: #525c6c;
   --color-skeleton: #232a35;
   --color-skeleton-shine: #2b3340;
+  --color-paper: #e8eaed;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-md: 0 2px 8px rgb(0 0 0 / 0.35);
   --shadow-lg: 0 8px 24px rgb(0 0 0 / 0.45);
@@ -244,6 +256,10 @@
     --color-danger-hover: #f5a39c;
     --color-danger-subtle: #3a1f1e;
     --color-on-danger: #1b0605;
+    --color-danger-soft-bg: #3a1f1e;
+    --color-danger-soft-hover: #4d2624;
+    --color-danger-soft-text: #fecaca;
+    --color-danger-soft-border: #8c3a37;
     --color-warning: #e8b45a;
     --color-warning-subtle: #3a2e17;
     --color-demo-bg: #3a2e17;
@@ -257,6 +273,7 @@
     --color-scrollbar-hover: #525c6c;
     --color-skeleton: #232a35;
     --color-skeleton-shine: #2b3340;
+    --color-paper: #e8eaed;
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
     --shadow-md: 0 2px 8px rgb(0 0 0 / 0.35);
     --shadow-lg: 0 8px 24px rgb(0 0 0 / 0.45);

@@ -27,6 +27,22 @@
   gap: var(--space-2);
 }
 
+.savedStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-success);
+  animation: savedIn var(--duration-base) var(--ease);
+}
+
+@keyframes savedIn {
+  from {
+    opacity: 0;
+  }
+}
+
 .backLink {
   display: inline-flex;
   align-items: center;
@@ -227,6 +243,7 @@
 
 .editorToolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
@@ -290,6 +307,19 @@
 
 .editorSurface:focus {
   outline: none;
+}
+
+.editorSurface blockquote {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+.editorSurface ul,
+.editorSurface ol {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-5);
 }
 
 /* Templates */
@@ -405,24 +435,12 @@
   border: 1px solid var(--color-border-strong);
 }
 
-:global(:root[data-theme="dark"]) .dangerBtn {
-  --color-danger: #3a1f1e;
-  --color-danger-hover: #4d2624;
-  --color-on-danger: #fecaca;
-  background: #3a1f1e;
-  color: #fecaca;
-  border-color: #8c3a37;
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root[data-theme="system"]) .dangerBtn {
-    --color-danger: #3a1f1e;
-    --color-danger-hover: #4d2624;
-    --color-on-danger: #fecaca;
-    background: #3a1f1e;
-    color: #fecaca;
-    border-color: #8c3a37;
-  }
+/* Softer destructive button in dark themes (tokens.css --color-danger-soft-*). */
+:global(:root) .dangerBtn {
+  --color-danger: var(--color-danger-soft-bg);
+  --color-danger-hover: var(--color-danger-soft-hover);
+  --color-on-danger: var(--color-danger-soft-text);
+  border-color: var(--color-danger-soft-border);
 }
 
 .demoAdminLink {

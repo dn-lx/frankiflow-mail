@@ -302,24 +302,12 @@
   margin-top: var(--space-1);
 }
 
-:global(:root[data-theme="dark"]) .dangerBtn {
-  --color-danger: #3a1f1e;
-  --color-danger-hover: #4d2624;
-  --color-on-danger: #fecaca;
-  background: #3a1f1e;
-  color: #fecaca;
-  border-color: #8c3a37;
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root[data-theme="system"]) .dangerBtn {
-    --color-danger: #3a1f1e;
-    --color-danger-hover: #4d2624;
-    --color-on-danger: #fecaca;
-    background: #3a1f1e;
-    color: #fecaca;
-    border-color: #8c3a37;
-  }
+/* Softer destructive button in dark themes (tokens.css --color-danger-soft-*). */
+:global(:root) .dangerBtn {
+  --color-danger: var(--color-danger-soft-bg);
+  --color-danger-hover: var(--color-danger-soft-hover);
+  --color-on-danger: var(--color-danger-soft-text);
+  border-color: var(--color-danger-soft-border);
 }
 
 .dialogForm {

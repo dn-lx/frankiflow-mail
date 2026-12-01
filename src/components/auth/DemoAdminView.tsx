@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { setMode } from '@/lib/backend';
@@ -19,13 +19,15 @@ import {
   TextField,
   useToast,
 } from '@/components/ui';
-import { mapAuthError } from './LoginView';
+import { mapAuthError } from './helpers';
 import { PasswordField } from './PasswordField';
 import './strings';
 import styles from './DemoAdminView.module.css';
 
 const SEED_MAILBOX_ADDRESSES = ['info@frankiflow.de', 'team@frankiflow.de'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Minimum demo password length (the demo backend's rule). */
+const DEMO_MIN_PASSWORD = 8;
 
 export function DemoAdminView() {
   const { backend, mode, session, t, lang, setSettings, refreshSession, online } = useApp();
@@ -34,10 +36,8 @@ export function DemoAdminView() {
 
   const [users, setUsers] = useState<DemoUser[]>([]);
   const [loading, setLoading] = useState(mode === 'demo');
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  // Store passwords entered in this session so "Sign in as" does not ask again for a user just created.
-  const recentPasswordsRef = useRef<Map<string, string>>(new Map());
+  // A flag, not a message: the text is translated at render time, so loadUsers does not depend on `t`.
+  const [loadError, setLoadError] = useState(false);
 
   // Create user form state
   const [name, setName] = useState('');
@@ -62,16 +62,16 @@ export function DemoAdminView() {
   const loadUsers = useCallback(async () => {
     if (mode !== 'demo') return;
     setLoading(true);
-    setLoadError(null);
+    setLoadError(false);
     try {
       const list = await backend.listDemoUsers();
       setUsers(list);
     } catch {
-      setLoadError(t('common.error'));
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
-  }, [backend, mode, t]);
+  }, [backend, mode]);
 
   useEffect(() => {
     void loadUsers();
@@ -103,7 +103,6 @@ export function DemoAdminView() {
         setSignInError(mapAuthError(res.error, online, t));
         return false;
       }
-      recentPasswordsRef.current.set(targetEmail.toLowerCase(), pwd);
       await refreshSession();
       toast({ message: t('demoAdmin.signedInToast', { email: targetEmail }), tone: 'success' });
       router.push('/mail/');
@@ -117,16 +116,26 @@ export function DemoAdminView() {
     }
   };
 
-  const handleSignInAsClick = async (u: DemoUser) => {
-    const remembered = recentPasswordsRef.current.get(u.email.toLowerCase());
-    if (remembered) {
-      const ok = await performSignInAs(u.email, remembered);
-      if (ok) return;
-    } else {
-      setSignInError(null);
-    }
+  // Passwords are never cached: the dialog always asks, and opens without a stale error.
+  const handleSignInAsClick = (u: DemoUser) => {
+    setSignInError(null);
     setSignInTarget(u);
     setSignInPassword('');
+  };
+
+  const setLanguage = (language: 'de' | 'en') => {
+    // Never rejects; a failed save is rolled back and reported by the provider.
+    void setSettings({ language });
+  };
+
+  const resetCreateForm = () => {
+    setName('');
+    setEmail('');
+    setPassword('');
+    setRole('member');
+    setSelectedMailboxes(['info@frankiflow.de']);
+    setNewPersonalMailbox(true);
+    setCreateError(null);
   };
 
   const handleConfirmSignInDialog = async (e: FormEvent<HTMLFormElement>) => {
@@ -155,13 +164,12 @@ export function DemoAdminView() {
     }
     const mailboxAddresses = Array.from(mailboxSet);
 
-    if (
-      !cleanName ||
-      !EMAIL_RE.test(cleanEmail) ||
-      password.length < 8 ||
-      mailboxAddresses.length === 0
-    ) {
+    if (!cleanName || !EMAIL_RE.test(cleanEmail) || mailboxAddresses.length === 0) {
       setCreateError(t('demoAdmin.errorInvalidUser'));
+      return;
+    }
+    if (password.length < DEMO_MIN_PASSWORD) {
+      setCreateError(t('demoAdmin.errorPasswordShort', { min: DEMO_MIN_PASSWORD }));
       return;
     }
 
@@ -174,7 +182,6 @@ export function DemoAdminView() {
         role,
         mailboxAddresses,
       });
-      recentPasswordsRef.current.set(cleanEmail, password);
       setName('');
       setEmail('');
       setPassword('');
@@ -184,7 +191,7 @@ export function DemoAdminView() {
         const updated = await backend.listDemoUsers();
         setUsers(updated);
       } catch {
-        setLoadError(t('common.error'));
+        setLoadError(true);
       }
     } catch (err: unknown) {
       const code = err instanceof Error ? err.message : String(err);
@@ -202,15 +209,22 @@ export function DemoAdminView() {
     setResetting(true);
     try {
       await backend.resetDemo();
-      recentPasswordsRef.current.clear();
       setResetOpen(false);
+      resetCreateForm();
+      setSignInTarget(null);
+      setSignInError(null);
       toast({ message: t('demoAdmin.resetDoneToast'), tone: 'success' });
       try {
-        await refreshSession();
+        // The reset signs everyone out: without a session, go to the sign-in page.
+        const fresh = await refreshSession();
+        if (!fresh) {
+          router.replace('/login/');
+          return;
+        }
         const freshUsers = await backend.listDemoUsers();
         setUsers(freshUsers);
       } catch {
-        setLoadError(t('common.error'));
+        setLoadError(true);
       }
     } catch {
       toast({ message: t('common.error'), tone: 'error' });
@@ -261,7 +275,7 @@ export function DemoAdminView() {
                 type="button"
                 className={[styles.langBtn, lang === 'de' && styles.langBtnActive].filter(Boolean).join(' ')}
                 aria-pressed={lang === 'de'}
-                onClick={() => void setSettings({ language: 'de' })}
+                onClick={() => setLanguage('de')}
               >
                 {t('auth.lang.de')}
               </button>
@@ -269,7 +283,7 @@ export function DemoAdminView() {
                 type="button"
                 className={[styles.langBtn, lang === 'en' && styles.langBtnActive].filter(Boolean).join(' ')}
                 aria-pressed={lang === 'en'}
-                onClick={() => void setSettings({ language: 'en' })}
+                onClick={() => setLanguage('en')}
               >
                 {t('auth.lang.en')}
               </button>
@@ -304,7 +318,7 @@ export function DemoAdminView() {
             </div>
           ) : loadError ? (
             <div className={styles.errorBox} role="alert">
-              <p>{loadError}</p>
+              <p>{t('common.error')}</p>
               <Button variant="secondary" icon="refresh" onClick={() => void loadUsers()}>
                 {t('common.retry')}
               </Button>

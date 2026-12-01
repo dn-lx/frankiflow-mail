@@ -96,7 +96,7 @@ export function PasswordField({
         </span>
       )}
       {error && (
-        <span id={errorId} className={styles.error} role="alert">
+        <span id={errorId} className={styles.error}>
           {error}
         </span>
       )}

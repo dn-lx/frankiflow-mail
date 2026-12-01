@@ -432,7 +432,6 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
             menuButtonRef={menuButtonRef}
             onHelp={() => setHelpOpen(true)}
             onCompose={drawerMode && !isPhone ? compose : undefined}
-            compact={isPhone}
             hideDemo={drawerMode && drawerOpen}
           />
         )}
@@ -499,7 +498,7 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
             aria-current={view.folder === 'inbox' && !view.labelId && !view.search ? 'page' : undefined}
           >
             <span className={styles.bottomIcon}>
-              <Icon name="inbox" size={22} />
+              <Icon name="inbox" size={24} />
               {inboxUnread > 0 && (
                 <span className={styles.bottomBadge} aria-hidden="true">
                   {inboxUnread > 99 ? '99+' : inboxUnread}
@@ -516,13 +515,13 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
             onClick={focusSearch}
           >
             <span className={styles.bottomIcon}>
-              <Icon name="search" size={22} />
+              <Icon name="search" size={24} />
             </span>
             <span>{t('shell.search')}</span>
           </button>
           <button type="button" className={[styles.bottomItem, styles.bottomCompose].join(' ')} onClick={compose}>
             <span className={styles.bottomComposeIcon}>
-              <Icon name="edit" size={22} />
+              <Icon name="edit" size={24} />
             </span>
             <span>{t('shell.compose')}</span>
           </button>
@@ -535,7 +534,7 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
             onClick={() => setDrawerOpen(true)}
           >
             <span className={styles.bottomIcon}>
-              <Icon name="menu" size={22} />
+              <Icon name="menu" size={24} />
             </span>
             <span>
               {t('shell.folders')}

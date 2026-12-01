@@ -1,13 +1,25 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button, IconButton } from '@/components/ui';
+import type { IconName } from '@/components/ui/Icon';
+import buttonStyles from '@/components/ui/Button.module.css';
 import { SAFE_LINK_RE, sanitizeEditorHtml } from './sanitize';
 import './strings';
 import styles from './SettingsView.module.css';
 
 export { sanitizeEditorHtml };
+
+type FormatCommand = 'bold' | 'italic' | 'underline' | 'insertUnorderedList' | 'insertOrderedList' | 'quote' | 'removeFormat';
+
+const INLINE_TOOLS: { cmd: FormatCommand; icon: IconName; labelKey: string }[] = [
+  { cmd: 'bold', icon: 'bold', labelKey: 'settings.editor.bold' },
+  { cmd: 'italic', icon: 'italic', labelKey: 'settings.editor.italic' },
+  { cmd: 'underline', icon: 'underline', labelKey: 'settings.editor.underline' },
+  { cmd: 'insertUnorderedList', icon: 'list', labelKey: 'settings.editor.bulleted' },
+  { cmd: 'insertOrderedList', icon: 'list-ordered', labelKey: 'settings.editor.numbered' },
+];
 
 /**
  * Replaces the children of an element with sanitized DOM nodes without using dangerouslySetInnerHTML.
@@ -86,18 +98,36 @@ export function RichEditor({
     sel.addRange(range);
   };
 
-  const applyFormat = (cmd: 'bold' | 'italic') => {
+  const applyFormat = (cmd: FormatCommand) => {
     const el = editorRef.current;
     if (!el || disabled) return;
     el.focus();
     restoreSelection();
     try {
-      document.execCommand(cmd, false);
+      document.execCommand('styleWithCSS', false, 'false');
+    } catch {
+      /* not supported */
+    }
+    try {
+      if (cmd === 'quote') {
+        const anchor = window.getSelection()?.anchorNode ?? null;
+        const node = anchor instanceof Element ? anchor : anchor?.parentElement;
+        const quote = node?.closest('blockquote');
+        const inQuote = !!quote && el.contains(quote);
+        document.execCommand('formatBlock', false, inQuote ? '<p>' : '<blockquote>');
+      } else {
+        document.execCommand(cmd, false);
+      }
     } catch {
       /* fallback if execCommand is unsupported */
     }
     saveSelection();
     emitChange();
+  };
+
+  const keepSelection = (e: ReactMouseEvent) => {
+    e.preventDefault();
+    saveSelection();
   };
 
   const handleOpenLinkBar = () => {
@@ -155,30 +185,18 @@ export function RichEditor({
 
       <div className={styles.editorBox}>
         <div className={styles.editorToolbar} role="toolbar" aria-label={label}>
-          <IconButton
-            icon="bold"
-            label={t('settings.editor.bold')}
-            size="sm"
-            className={styles.toolbarBtn}
-            disabled={disabled}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              saveSelection();
-            }}
-            onClick={() => applyFormat('bold')}
-          />
-          <IconButton
-            icon="italic"
-            label={t('settings.editor.italic')}
-            size="sm"
-            className={styles.toolbarBtn}
-            disabled={disabled}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              saveSelection();
-            }}
-            onClick={() => applyFormat('italic')}
-          />
+          {INLINE_TOOLS.map((tool) => (
+            <IconButton
+              key={tool.cmd}
+              icon={tool.icon}
+              label={t(tool.labelKey)}
+              size="sm"
+              className={styles.toolbarBtn}
+              disabled={disabled}
+              onMouseDown={keepSelection}
+              onClick={() => applyFormat(tool.cmd)}
+            />
+          ))}
           <IconButton
             icon="link"
             label={t('settings.editor.link')}
@@ -186,12 +204,43 @@ export function RichEditor({
             className={styles.toolbarBtn}
             pressed={linkOpen}
             disabled={disabled}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              saveSelection();
-            }}
+            onMouseDown={keepSelection}
             onClick={handleOpenLinkBar}
           />
+          <IconButton
+            icon="quote"
+            label={t('settings.editor.quote')}
+            size="sm"
+            className={styles.toolbarBtn}
+            disabled={disabled}
+            onMouseDown={keepSelection}
+            onClick={() => applyFormat('quote')}
+          />
+          <button
+            type="button"
+            className={[buttonStyles.button, buttonStyles.iconButton, buttonStyles.ghost, buttonStyles.sm, styles.toolbarBtn].join(' ')}
+            data-variant="ghost"
+            aria-label={t('settings.editor.clear')}
+            title={t('settings.editor.clear')}
+            disabled={disabled}
+            onMouseDown={keepSelection}
+            onClick={() => applyFormat('removeFormat')}
+          >
+            <svg
+              width={16}
+              height={16}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M5 5h12M11 5l-3 14M4 4l16 16" />
+            </svg>
+          </button>
         </div>
 
         {linkOpen && (

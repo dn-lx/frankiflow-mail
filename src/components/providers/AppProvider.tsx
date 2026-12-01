@@ -9,15 +9,19 @@ import {
   useMemo,
   useRef,
   useState,
+  type MutableRefObject,
   type ReactNode,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { getBackend, currentMode, type Mode } from '@/lib/backend';
+import { SESSION_KEY as DEMO_SESSION_KEY, STATE_KEY as DEMO_STATE_KEY } from '@/lib/backend/demo/store';
 import type { MailBackend, Settings, UserSession } from '@/lib/backend/types';
-import { isLang, translate, type Lang, type TranslateVars } from '@/lib/i18n';
+import { isLang, registerStrings, translate, type Lang, type TranslateVars } from '@/lib/i18n';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
+import type { ToastFn } from '../ui/Toast';
+import { createSerialQueue, guardRedirect, rollbackPatch } from './appLogic';
 import styles from './AppProvider.module.css';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -27,26 +31,38 @@ export const DEFAULT_SETTINGS: Settings = {
   conversationView: true,
   loadRemoteImages: 'ask',
   undoSendSeconds: 5,
-  language: 'de',
+  language: 'en',
 };
 
 export interface AppContextValue {
   backend: MailBackend;
   session: UserSession | null;
   settings: Settings;
-  /** Merges, applies immediately, persists locally and (when signed in) to the backend. Rejects if the backend save fails. */
-  setSettings: (patch: Partial<Settings>) => Promise<void>;
+  /**
+   * Merges, applies immediately, persists locally and (when signed in) to the backend. Never rejects:
+   * resolves false when the change was not saved (the value is rolled back and an error toast is
+   * shown, unless `silent`; then the caller reports it).
+   */
+  setSettings: (patch: Partial<Settings>, options?: SetSettingsOptions) => Promise<boolean>;
   mode: Mode;
   t: (key: string, vars?: TranslateVars) => string;
   lang: Lang;
   /** Re-reads the session (call after signIn/signOut). */
   refreshSession: () => Promise<UserSession | null>;
-  /** True once the signed-in user's settings were loaded (or failed to load). */
+  /** True once the signed-in user's settings were loaded and any pending local change was pushed. */
   settingsLoaded: boolean;
   online: boolean;
 }
 
+export interface SetSettingsOptions {
+  /** Do not show the error toast on failure (the caller shows its own error). */
+  silent?: boolean;
+}
+
 const AppContext = createContext<AppContextValue | null>(null);
+
+/** Filled by <AppToastBridge> (inside the ToastProvider), so the provider can show toasts. */
+export const ToastSinkContext = createContext<MutableRefObject<ToastFn | null> | null>(null);
 
 export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);
@@ -57,6 +73,37 @@ export function useApp(): AppContextValue {
 /** Like useApp, but returns null outside the provider or while it is loading. */
 export function useOptionalApp(): AppContextValue | null {
   return useContext(AppContext);
+}
+
+registerStrings({
+  'app.resetDemo': { de: 'Demo-Daten zurücksetzen', en: 'Reset demo data' },
+  'app.resetDemoHint': {
+    de: 'Die Demo-Daten in diesem Browser sind eventuell beschädigt. Zurücksetzen stellt die Beispieldaten wieder her.',
+    en: 'The demo data in this browser may be damaged. Resetting restores the sample data.',
+  },
+  'app.saveSettingsFailed': {
+    de: 'Die Einstellung konnte nicht gespeichert werden.',
+    en: 'The setting could not be saved.',
+  },
+  'app.settingsLoadError': {
+    de: 'Deine Einstellungen konnten nicht geladen werden. Änderungen gelten vorerst nur auf diesem Gerät.',
+    en: 'Your settings could not be loaded. Changes apply to this device only for now.',
+  },
+  'app.settingsNotLoaded': {
+    de: 'Die Einstellungen sind nicht geladen. Die Änderung wird gespeichert, sobald sie geladen sind.',
+    en: 'Settings are not loaded. The change is saved once they load.',
+  },
+});
+
+/** Removes the demo backend's stored data and session, then reloads (load-error recovery). */
+function resetDemoData(): void {
+  try {
+    window.localStorage.removeItem(DEMO_STATE_KEY);
+    window.localStorage.removeItem(DEMO_SESSION_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+  window.location.reload();
 }
 
 const UI_KEY = 'ffmail.ui';
@@ -91,14 +138,6 @@ function writeUi(s: Settings, pending: boolean): void {
   }
 }
 
-function sameUi(a: Settings, b: Partial<UiPrefs>): boolean {
-  return (
-    (b.theme === undefined || a.theme === b.theme) &&
-    (b.density === undefined || a.density === b.density) &&
-    (b.language === undefined || a.language === b.language)
-  );
-}
-
 function normalizePath(path: string | null): string {
   if (!path) return '/';
   const trimmed = path.replace(/\/+$/, '');
@@ -116,13 +155,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const path = normalizePath(usePathname());
 
   const [backend, setBackend] = useState<MailBackend | null>(null);
-  const [mode, setModeState] = useState<Mode>('live');
+  // Derived from the loaded backend (getBackend() picked it with currentMode(): ?demo=1, then the
+  // stored mode). The route guard decides nothing before the backend is loaded (guardRedirect gets
+  // null), so a hard load of /demo-admin/?demo=1 is never judged with the 'live' fallback.
+  const loadedMode: Mode | null = backend?.mode ?? null;
+  const mode: Mode = loadedMode ?? 'live';
   const [session, setSession] = useState<UserSession | null>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [settingsLoadError, setSettingsLoadError] = useState(false);
+  const [settingsReload, setSettingsReload] = useState(0);
   const [uiHydrated, setUiHydrated] = useState(false);
   const [online, setOnline] = useState(true);
 
@@ -132,7 +177,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   sessionRef.current = session;
   /** Settings the user changed since the current backend load started (they win over the load result). */
   const patchedSinceLoad = useRef<Partial<Settings>>({});
-  const saveSeq = useRef(0);
+  /** Settings writes run one after another, so an older write never lands after a newer one. */
+  const saveQueue = useRef(createSerialQueue());
+  /** Last settings the backend confirmed (loaded or saved); failed writes roll back to these. */
+  const confirmedRef = useRef<Settings>(DEFAULT_SETTINGS);
+  /**
+   * True once the signed-in user's settings were loaded and merged. Before that (still loading, or
+   * the load failed) setSettings only applies locally; the next successful load merges and pushes.
+   */
+  const settingsMergedRef = useRef(false);
+  const settingsLoadErrorRef = useRef(false);
+  settingsLoadErrorRef.current = settingsLoadError;
+  const toastSink = useRef<ToastFn | null>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
 
   const lang = settings.language;
@@ -165,7 +221,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSettingsState(next);
     }
     setUiHydrated(true);
-    setModeState(currentMode());
     void load();
   }, [load]);
 
@@ -184,50 +239,89 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, [backend, refreshSession]);
 
+  /**
+   * Queues a full-settings write of the latest local settings (read when the write runs). On
+   * failure the keys of `patch` roll back to the last confirmed values and, unless silent, an
+   * error toast shows. Never rejects.
+   */
+  const enqueueSave = useCallback(
+    (patch: Partial<Settings>, silent = false): Promise<boolean> => {
+      if (!backend) return Promise.resolve(false);
+      const queue = saveQueue.current;
+      return queue.run(async () => {
+        const snapshot = settingsRef.current;
+        try {
+          await backend.saveSettings(snapshot);
+          confirmedRef.current = snapshot;
+          // Last queued write: nothing local is waiting for the backend any more.
+          if (queue.size === 1) writeUi(settingsRef.current, false);
+          return true;
+        } catch {
+          const rolled = rollbackPatch(settingsRef.current, patch, confirmedRef.current);
+          settingsRef.current = rolled;
+          setSettingsState(rolled);
+          // Not pending (unless later writes are queued): a later load must not keep re-pushing a
+          // value the backend rejected.
+          writeUi(rolled, queue.size > 1);
+          if (!silent) {
+            toastSink.current?.({ message: translate(rolled.language, 'app.saveSettingsFailed'), tone: 'error' });
+          }
+          return false;
+        }
+      });
+    },
+    [backend],
+  );
+
   // Settings once signed in.
   const userId = session?.userId;
   useEffect(() => {
     setSettingsLoaded(false);
+    setSettingsLoadError(false);
+    settingsMergedRef.current = false;
     if (!backend || !userId) return;
     let cancelled = false;
     patchedSinceLoad.current = {};
-    backend
-      .getSettings()
-      .then((s) => {
+    backend.getSettings().then(
+      async (s) => {
         if (cancelled) return;
         // Local UI prefs that never reached the backend (changed signed out, or the page was left
-        // before the save finished) win over the stored settings, then get pushed to the backend.
+        // before the save finished) and changes made while this load ran win over the stored
+        // settings, then get pushed to the backend (load first, then save).
         const stored = readUi();
+        const server: Settings = { ...DEFAULT_SETTINGS, ...s };
         const merged: Settings = {
-          ...DEFAULT_SETTINGS,
-          ...s,
+          ...server,
           ...(stored.pending ? stored.prefs : {}),
           ...patchedSinceLoad.current,
         };
-        const needsPush = stored.pending && !sameUi({ ...DEFAULT_SETTINGS, ...s }, stored.prefs);
+        const patch: Partial<Settings> = {};
+        for (const k of Object.keys(merged) as (keyof Settings)[]) {
+          if (merged[k] !== server[k]) (patch as Record<string, unknown>)[k] = merged[k];
+        }
+        confirmedRef.current = server;
         settingsRef.current = merged;
         setSettingsState(merged);
-        if (needsPush) {
-          const seq = ++saveSeq.current;
+        // From here on setSettings queues its writes, behind this push.
+        settingsMergedRef.current = true;
+        if (Object.keys(patch).length) {
           writeUi(merged, true);
-          backend
-            .saveSettings(merged)
-            .then(() => {
-              if (saveSeq.current === seq) writeUi(settingsRef.current, false);
-            })
-            .catch(() => undefined);
+          await enqueueSave(patch);
         } else {
-          writeUi(merged, Object.keys(patchedSinceLoad.current).length > 0 && stored.pending);
+          writeUi(merged, false);
         }
-      })
-      .catch(() => undefined)
-      .finally(() => {
+        // Loaded only once the initial push settled.
         if (!cancelled) setSettingsLoaded(true);
-      });
+      },
+      () => {
+        // Not loaded: no full-settings write may overwrite the stored settings with defaults.
+        if (!cancelled) setSettingsLoadError(true);
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [backend, userId]);
+  }, [backend, userId, settingsReload, enqueueSave]);
 
   // Apply theme, density and language to <html>. Skipped until the stored UI
   // prefs are applied, so DEFAULT_SETTINGS never override the boot script (theme flash).
@@ -240,20 +334,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [uiHydrated, settings.theme, settings.density, settings.language]);
 
   const setSettings = useCallback(
-    async (patch: Partial<Settings>) => {
+    async (patch: Partial<Settings>, options?: SetSettingsOptions): Promise<boolean> => {
       const next = { ...settingsRef.current, ...patch };
       settingsRef.current = next;
       patchedSinceLoad.current = { ...patchedSinceLoad.current, ...patch };
       setSettingsState(next);
       // Marked pending until the backend confirms, so a reload before the save lands keeps the choice.
       writeUi(next, true);
-      if (backend && sessionRef.current) {
-        const seq = ++saveSeq.current;
-        await backend.saveSettings(next);
-        if (saveSeq.current === seq) writeUi(settingsRef.current, false);
+      if (!backend || !sessionRef.current) return true; // signed out: local only
+      if (settingsMergedRef.current) return enqueueSave(patch, options?.silent);
+      // Still loading: the load merges this patch (patchedSinceLoad) and pushes it.
+      if (!settingsLoadErrorRef.current) return true;
+      // The load failed: kept locally (pending) until a retry loads and merges the settings.
+      if (!options?.silent) {
+        toastSink.current?.({ message: translate(next.language, 'app.settingsNotLoaded'), tone: 'error' });
       }
+      return false;
     },
-    [backend],
+    [backend, enqueueSave],
   );
 
   // Online / offline. Registered after hydration; reads the current state immediately so an
@@ -298,12 +396,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [online]);
 
   // Route guard. "/" redirects itself (app/page.tsx).
-  const isPublic = path === '/login' || (mode === 'demo' && path === '/demo-admin');
-  let redirectTo: string | null = null;
-  if (backend && sessionChecked && path !== '/') {
-    if (!session && !isPublic) redirectTo = '/login/';
-    else if (session && path === '/login') redirectTo = '/mail/';
-  }
+  const redirectTo = guardRedirect({ path, mode: loadedMode, sessionChecked, signedIn: !!session });
   useEffect(() => {
     if (redirectTo) router.replace(redirectTo);
   }, [redirectTo, router]);
@@ -318,26 +411,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   let content: ReactNode;
   if (loadError) {
+    // No backend was loaded, so ask the URL / stored mode directly.
+    const demo = currentMode() === 'demo';
     content = (
       <main className={styles.center}>
         <div className={styles.errorCard} role="alert">
           <span className={styles.errorIcon}>
-            <Icon name="alert" size={28} />
+            <Icon name="alert" size={24} />
           </span>
           <h1 className={styles.errorTitle}>{t('app.loadError.title')}</h1>
           <p className={styles.errorText}>{t(online ? 'app.loadError.text' : 'common.offline')}</p>
-          <Button
-            variant="primary"
-            icon="refresh"
-            loading={retrying}
-            onClick={async () => {
-              setRetrying(true);
-              await load();
-              setRetrying(false);
-            }}
-          >
-            {t('common.retry')}
-          </Button>
+          <div className={styles.errorActions}>
+            <Button
+              variant="primary"
+              icon="refresh"
+              loading={retrying}
+              onClick={async () => {
+                setRetrying(true);
+                await load();
+                setRetrying(false);
+              }}
+            >
+              {t('common.retry')}
+            </Button>
+            {demo && (
+              <Button variant="secondary" onClick={resetDemoData}>
+                {t('app.resetDemo')}
+              </Button>
+            )}
+          </div>
+          {demo && <p className={styles.errorHint}>{t('app.resetDemoHint')}</p>}
         </div>
       </main>
     );
@@ -353,6 +456,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppContext.Provider value={loadError ? null : value}>
+      <ToastSinkContext.Provider value={toastSink}>
       {/* Stable structure: the frame and app wrappers are neutral (display: contents) while online;
           offline they become a viewport-sized column, so the banner pushes the app down instead of
           covering it, and fixed-position app layouts are contained below the banner. */}
@@ -364,7 +468,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
           </div>
         )}
         <div className={online ? styles.appOnline : styles.appOffline}>{content}</div>
+        {settingsLoadError && session && !loadError && (
+          <div className={styles.settingsError} role="alert">
+            <span>{t('app.settingsLoadError')}</span>
+            <Button size="sm" variant="secondary" icon="refresh" onClick={() => setSettingsReload((n) => n + 1)}>
+              {t('common.retry')}
+            </Button>
+          </div>
+        )}
       </div>
+      </ToastSinkContext.Provider>
     </AppContext.Provider>
   );
 }

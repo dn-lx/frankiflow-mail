@@ -31,8 +31,6 @@ export interface TopBarProps {
   onHelp: () => void;
   /** Compose button in the bar (tablet, where the sidebar is a drawer). */
   onCompose?: () => void;
-  /** Phone layout: short placeholder. */
-  compact: boolean;
   /** Hide the demo badge (the open drawer shows its own). */
   hideDemo: boolean;
 }
@@ -60,7 +58,6 @@ export function TopBar({
   menuButtonRef,
   onHelp,
   onCompose,
-  compact,
   hideDemo,
 }: TopBarProps) {
   const { mode, t } = useApp();
@@ -157,7 +154,7 @@ export function TopBar({
             id={inputId}
             type="search"
             className={styles.searchInput}
-            placeholder={compact ? t('search.placeholderShort') : t('search.placeholder')}
+            placeholder={t('search.placeholder')}
             title={t('search.hint')}
             autoComplete="off"
             spellCheck={false}

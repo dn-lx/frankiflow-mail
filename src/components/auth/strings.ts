@@ -222,6 +222,14 @@ export const AUTH_STRINGS = {
     de: 'Bitte gib einen Namen, eine gültige E-Mail-Adresse, ein Passwort mit mindestens 8 Zeichen und mindestens ein Postfach an.',
     en: 'Please provide a name, a valid email address, a password of at least 8 characters, and at least one mailbox.',
   },
+  'demoAdmin.errorPasswordShort': {
+    de: 'Das Passwort muss mindestens {min} Zeichen haben.',
+    en: 'The password must have at least {min} characters.',
+  },
+  'auth.lang.saveError': {
+    de: 'Die Sprache konnte nicht gespeichert werden.',
+    en: 'The language could not be saved.',
+  },
   'demoAdmin.errorUserExists': {
     de: 'Ein Demo-Benutzer mit dieser E-Mail-Adresse existiert bereits.',
     en: 'A demo user with this email address already exists.',

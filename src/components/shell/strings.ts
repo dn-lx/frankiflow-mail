@@ -81,11 +81,14 @@ registerStrings({
   'search.is.unstarred': { de: 'Nicht markiert', en: 'Unstarred' },
   'search.is.pinned': { de: 'Angeheftet', en: 'Pinned' },
   'search.hint': { de: 'Tipp: from:anna is:unread', en: 'Tip: from:anna is:unread' },
-  'search.placeholderShort': { de: 'Suchen …', en: 'Search …' },
 
   'shell.activeMailbox': { de: 'Postfach: {mailbox}', en: 'Mailbox: {mailbox}' },
   'shell.labelActions': { de: 'Aktionen für Label „{name}“', en: 'Actions for label “{name}”' },
   'shell.labelDeleteItem': { de: 'Label löschen', en: 'Delete label' },
+  'shell.labelEditItem': { de: 'Umbenennen / Farbe ändern', en: 'Rename / change colour' },
+  'shell.labelEditTitle': { de: 'Label bearbeiten', en: 'Edit label' },
+  'shell.labelUpdated': { de: 'Label „{name}“ gespeichert', en: 'Label “{name}” saved' },
+  'shell.color.current': { de: 'Aktuelle Farbe', en: 'Current colour' },
 
   // Shortcut help
   'help.open': { de: 'Tastenkürzel anzeigen', en: 'Show keyboard shortcuts' },

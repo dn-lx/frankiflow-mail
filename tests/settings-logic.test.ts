@@ -4,6 +4,7 @@ import DOMPurify from 'dompurify';
 import { JSDOM } from 'jsdom';
 import {
   evaluatePasswordStrength,
+  passwordMinLength,
   sanitizeEditorHtml,
   type PurifyLike,
 } from '../src/components/settings/sanitize.ts';
@@ -111,6 +112,25 @@ describe('evaluatePasswordStrength', () => {
       score: 3,
       key: 'settings.account.strengthStrong',
     });
+  });
+
+  it('uses the live minimum of 12 characters when given', () => {
+    assert.equal(passwordMinLength('live'), 12);
+    assert.equal(passwordMinLength('demo'), 8);
+    assert.equal(evaluatePasswordStrength('Abcdefg1!xy', 12).score, 0);
+    assert.equal(evaluatePasswordStrength('abcdefghijkl', 12).score, 1);
+    assert.equal(evaluatePasswordStrength('Abcdefghijk1', 12).score, 2);
+    assert.equal(evaluatePasswordStrength('abcdefghijklmnop', 12).score, 2);
+    assert.equal(evaluatePasswordStrength('Abcdefghijklmn1!', 12).score, 3);
+  });
+});
+
+describe('sanitizeEditorHtml keeps the editor toolbar output', () => {
+  it('keeps underline, lists and quotes', () => {
+    const out = sanitizeEditorHtml('<p><u>U</u></p><ol><li>1</li></ol><blockquote>Q</blockquote>', createPurify());
+    assert.equal(out.includes('<u>U</u>'), true);
+    assert.equal(out.includes('<ol><li>1</li></ol>'), true);
+    assert.equal(out.includes('<blockquote>Q</blockquote>'), true);
   });
 });
 

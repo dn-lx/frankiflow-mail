@@ -23,6 +23,14 @@ export function LoginView() {
   const [capsLock, setCapsLock] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [langError, setLangError] = useState(false);
+
+  const changeLanguage = async (language: 'de' | 'en') => {
+    setLangError(false);
+    // Silent: this page shows its own small error instead of the provider's toast.
+    const saved = await setSettings({ language }, { silent: true });
+    if (!saved) setLangError(true);
+  };
 
   const handleCapsCheck = (e: KeyboardEvent<HTMLInputElement>) => {
     if (typeof e.getModifierState === 'function') {
@@ -38,7 +46,7 @@ export function LoginView() {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const trimmedEmail = email.trim();
+    const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !password) {
       setErrorMsg(t('auth.error.required'));
       return;
@@ -74,7 +82,7 @@ export function LoginView() {
               type="button"
               className={[styles.langBtn, lang === 'de' && styles.langBtnActive].filter(Boolean).join(' ')}
               aria-pressed={lang === 'de'}
-              onClick={() => void setSettings({ language: 'de' })}
+              onClick={() => void changeLanguage('de')}
             >
               {t('auth.lang.de')}
             </button>
@@ -82,11 +90,16 @@ export function LoginView() {
               type="button"
               className={[styles.langBtn, lang === 'en' && styles.langBtnActive].filter(Boolean).join(' ')}
               aria-pressed={lang === 'en'}
-              onClick={() => void setSettings({ language: 'en' })}
+              onClick={() => void changeLanguage('en')}
             >
               {t('auth.lang.en')}
             </button>
           </div>
+          {langError && (
+            <p className={styles.langError} role="alert">
+              {t('auth.lang.saveError')}
+            </p>
+          )}
         </div>
 
         <header className={styles.header}>

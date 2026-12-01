@@ -21,6 +21,10 @@ export const SETTINGS_STRINGS = {
     de: 'Einstellungen gespeichert.',
     en: 'Settings saved.',
   },
+  'settings.savedShort': {
+    de: 'Gespeichert',
+    en: 'Saved',
+  },
   'settings.unsavedBadge': {
     de: 'Ungespeicherte Änderungen',
     en: 'Unsaved changes',
@@ -190,6 +194,26 @@ export const SETTINGS_STRINGS = {
   'settings.editor.italic': {
     de: 'Kursiv',
     en: 'Italic',
+  },
+  'settings.editor.underline': {
+    de: 'Unterstrichen',
+    en: 'Underline',
+  },
+  'settings.editor.bulleted': {
+    de: 'Aufzählung',
+    en: 'Bulleted list',
+  },
+  'settings.editor.numbered': {
+    de: 'Nummerierte Liste',
+    en: 'Numbered list',
+  },
+  'settings.editor.quote': {
+    de: 'Zitat',
+    en: 'Quote',
+  },
+  'settings.editor.clear': {
+    de: 'Formatierung entfernen',
+    en: 'Clear formatting',
   },
   'settings.editor.link': {
     de: 'Link einfügen',
@@ -386,16 +410,16 @@ export const SETTINGS_STRINGS = {
     en: 'Hide password',
   },
   'settings.account.passwordMinHint': {
-    de: 'Mindestens 8 Zeichen (im Live-Modus werden 12+ Zeichen empfohlen).',
-    en: 'At least 8 characters (12+ characters recommended in live mode).',
+    de: 'Mindestens {min} Zeichen.',
+    en: 'At least {min} characters.',
   },
   'settings.account.strengthLabel': {
     de: 'Passwortstärke: {level}',
     en: 'Password strength: {level}',
   },
   'settings.account.strengthWeak': {
-    de: 'Schwach (mind. 8 Zeichen erforderlich)',
-    en: 'Weak (at least 8 characters required)',
+    de: 'Schwach (mind. {min} Zeichen erforderlich)',
+    en: 'Weak (at least {min} characters required)',
   },
   'settings.account.strengthFair': {
     de: 'Ausreichend',

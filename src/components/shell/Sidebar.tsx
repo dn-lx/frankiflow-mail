@@ -7,7 +7,7 @@ import { useApp } from '@/components/providers/AppProvider';
 import { Button, DemoBadge, Icon, IconButton, Menu, Select, useToast } from '@/components/ui';
 import type { Folder, Label, Mailbox } from '@/lib/backend/types';
 import { describeError } from '@/lib/i18n';
-import { CreateLabelDialog, DeleteLabelDialog } from './LabelDialogs';
+import { CreateLabelDialog, DeleteLabelDialog, EditLabelDialog } from './LabelDialogs';
 import { FOLDER_ICONS, NAV_FOLDERS, type MailView, type ViewPatch } from './view';
 import type { Counts } from './hooks';
 import styles from './AppShell.module.css';
@@ -38,6 +38,7 @@ export function Sidebar({ view, mailboxes, labels, counts, metaError, onRetryMet
   const toast = useToast();
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Label | null>(null);
+  const [editing, setEditing] = useState<Label | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const signOut = async () => {
@@ -159,6 +160,12 @@ export function Sidebar({ view, mailboxes, labels, counts, metaError, onRetryMet
                     label={t('shell.labelActions', { name: l.name })}
                     items={[
                       {
+                        id: 'edit',
+                        icon: 'edit',
+                        label: t('shell.labelEditItem'),
+                        onSelect: () => setEditing(l),
+                      },
+                      {
                         id: 'delete',
                         icon: 'trash',
                         label: t('shell.labelDeleteItem'),
@@ -200,6 +207,14 @@ export function Sidebar({ view, mailboxes, labels, counts, metaError, onRetryMet
           labels={labels}
           onClose={() => setCreating(false)}
           onCreated={() => onRetryMeta()}
+        />
+      )}
+      {editing && (
+        <EditLabelDialog
+          label={editing}
+          labels={labels}
+          onClose={() => setEditing(null)}
+          onSaved={() => onRetryMeta()}
         />
       )}
       {deleting && (

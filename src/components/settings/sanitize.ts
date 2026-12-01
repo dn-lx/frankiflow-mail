@@ -21,6 +21,7 @@ const ALLOWED_TAGS = [
   'ul',
   'ol',
   'li',
+  'blockquote',
   'span',
   'div',
 ];
@@ -76,7 +77,13 @@ export function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function evaluatePasswordStrength(pwd: string): {
+/** Minimum password length per mode: 12 in live mode (Supabase policy), 8 in demo mode. */
+export function passwordMinLength(mode: 'demo' | 'live'): number {
+  return mode === 'live' ? 12 : 8;
+}
+
+/** `minLength` is the active mode's minimum (see passwordMinLength); shorter passwords are weak. */
+export function evaluatePasswordStrength(pwd: string, minLength = 8): {
   score: 0 | 1 | 2 | 3;
   key:
     | 'settings.account.strengthWeak'
@@ -84,11 +91,11 @@ export function evaluatePasswordStrength(pwd: string): {
     | 'settings.account.strengthGood'
     | 'settings.account.strengthStrong';
 } {
-  if (pwd.length < 8) {
+  if (pwd.length < minLength) {
     return { score: 0, key: 'settings.account.strengthWeak' };
   }
   let points = 1;
-  if (pwd.length >= 12) points += 1;
+  if (pwd.length >= Math.max(12, minLength + 4)) points += 1;
   const hasLower = /[a-z]/.test(pwd);
   const hasUpper = /[A-Z]/.test(pwd);
   const hasDigit = /\d/.test(pwd);
