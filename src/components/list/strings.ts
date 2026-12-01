@@ -55,6 +55,11 @@ registerStrings({
   'list.noLabels': { de: 'Keine Labels vorhanden', en: 'No labels yet' },
   'list.spam': { de: 'Als Spam melden', en: 'Report spam' },
   'list.notSpam': { de: 'Kein Spam', en: 'Not spam' },
+  'list.cancelScheduled': { de: 'Geplanten Versand abbrechen', en: 'Cancel scheduled send' },
+  'list.pin': { de: 'Anheften', en: 'Pin' },
+  'list.unpin': { de: 'Loslösen', en: 'Unpin' },
+  'list.markImportant': { de: 'Als wichtig markieren', en: 'Mark important' },
+  'list.notImportant': { de: 'Nicht wichtig', en: 'Not important' },
   'list.rowActions': { de: 'Aktionen', en: 'Actions' },
 
   'list.done.archive': { de: '{count} archiviert', en: '{count} archived' },
@@ -67,6 +72,10 @@ registerStrings({
   'list.done.read': { de: 'Als gelesen markiert', en: 'Marked as read' },
   'list.done.unread': { de: 'Als ungelesen markiert', en: 'Marked as unread' },
   'list.done.deleted': { de: '{count} endgültig gelöscht', en: '{count} deleted forever' },
+  'list.done.pinned': { de: 'Angeheftet', en: 'Pinned' },
+  'list.done.unpinned': { de: 'Nicht mehr angeheftet', en: 'Unpinned' },
+  'list.done.important': { de: 'Als wichtig markiert', en: 'Marked important' },
+  'list.done.notImportant': { de: 'Als nicht wichtig markiert', en: 'Marked not important' },
   'list.done.undone': { de: 'Rückgängig gemacht', en: 'Undone' },
   'list.conversations': { de: '{count} Unterhaltungen', en: '{count} conversations' },
   'list.conversation': { de: '1 Unterhaltung', en: '1 conversation' },
@@ -79,6 +88,10 @@ registerStrings({
   },
   'list.emptySpam': { de: 'Spam leeren', en: 'Empty spam' },
   'list.emptyTrash': { de: 'Papierkorb leeren', en: 'Empty trash' },
+  'list.trashNotice': {
+    de: 'Nachrichten im Papierkorb werden nach 30 Tagen gelöscht',
+    en: 'Messages in Trash are deleted after 30 days',
+  },
   'list.emptySpamTitle': { de: 'Spam jetzt leeren?', en: 'Empty spam now?' },
   'list.emptySpamText': {
     de: 'Alle Nachrichten im Spam-Ordner werden dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.',

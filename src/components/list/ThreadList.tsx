@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button, Checkbox, Dialog, EmptyState, IconButton, Menu, Skeleton, useToast, type IconName, type MenuItem } from '@/components/ui';
 import type { Folder, Label, ThreadSummary } from '@/lib/backend/types';
@@ -10,12 +10,12 @@ import {
   otherParticipants,
   rangeIds,
   showsRecipients,
-  type ConcreteFolder,
   type OwnIdentity,
 } from '@/lib/mail/threads';
 import { matchesListFilter, type ListFilter } from '@/components/shell/view';
 import { FilterMenu } from './FilterMenu';
-import { ThreadRow, primaryActionFor, type RowCallbacks } from './ThreadRow';
+import { bulkSelectionState, canCancelScheduled, canEmptyFolder, isDeleteForever, MOVE_TARGETS, primaryActionFor, shouldAutoLoadFiltered } from './logic';
+import { ThreadRow, type RowCallbacks } from './ThreadRow';
 import type { ThreadActions } from './useThreadActions';
 import type { ThreadListData } from './useThreadList';
 import styles from './ThreadList.module.css';
@@ -57,7 +57,6 @@ export function focusThreadRow(id: string): boolean {
   return true;
 }
 
-const MOVE_TARGETS: readonly ConcreteFolder[] = ['inbox', 'archive', 'spam', 'trash'];
 const SKELETON_ROWS = 8;
 
 export function ThreadList({
@@ -84,6 +83,9 @@ export function ThreadList({
   onClearFilter,
 }: ThreadListProps) {
   const { backend, settings, t, lang, online } = useApp();
+  const mode = backend.mode;
+  const fallbackId = useId();
+  const listId = id ?? fallbackId;
   const compact = settings.density === 'compact';
   const toast = useToast();
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -98,13 +100,13 @@ export function ThreadList({
     () => (filter ? data.threads.filter((th) => matchesListFilter(th, filter)) : data.threads),
     [data.threads, filter],
   );
-  const order =useMemo(() => threads.map((th) => th.id), [threads]);
+  const order = useMemo(() => threads.map((th) => th.id), [threads]);
   const labelMap = useMemo(() => new Map(labels.map((l) => [l.id, l] as const)), [labels]);
   const effectiveActive = activeId && order.includes(activeId) ? activeId : openId && order.includes(openId) ? openId : order[0];
 
   // Latest values for stable row callbacks (rows are memoised).
-  const live = useRef({ order, selection, onSelectionChange, onActiveChange, onOpen, actions, folder });
-  live.current = { order, selection, onSelectionChange, onActiveChange, onOpen, actions, folder };
+  const live = useRef({ order, selection, onSelectionChange, onActiveChange, onOpen, actions, folder, mode });
+  live.current = { order, selection, onSelectionChange, onActiveChange, onOpen, actions, folder, mode };
 
   const askDeleteForever = useCallback((ids: string[]) => setConfirmDelete(ids), []);
 
@@ -130,12 +132,13 @@ export function ThreadList({
         focusThreadRow(target);
       },
       archive: (tid) => {
-        const p = primaryActionFor(live.current.folder);
+        const p = primaryActionFor(live.current.folder, live.current.mode);
+        if (!p) return;
         if (p.target === 'archive') live.current.actions.archive([tid]);
         else live.current.actions.move([tid], p.target);
       },
       trash: (tid) => {
-        if (live.current.folder === 'trash') askDeleteForever([tid]);
+        if (isDeleteForever(live.current.folder)) askDeleteForever([tid]);
         else live.current.actions.trash([tid]);
       },
       setRead: (tid, read) => live.current.actions.setRead([tid], read),
@@ -160,6 +163,23 @@ export function ThreadList({
     io.observe(el);
     return () => io.disconnect();
   }, [hasMore, loadingMore, loadMoreFailed, loadMore, threads.length]);
+
+  // Auto-load next pages when a client filter hides all currently loaded threads.
+  useEffect(() => {
+    if (
+      shouldAutoLoadFiltered({
+        filter,
+        status: data.status,
+        filteredCount: threads.length,
+        loadedCount: data.threads.length,
+        hasMore,
+        loadingMore,
+        loadMoreFailed,
+      })
+    ) {
+      loadMore();
+    }
+  }, [filter, data.status, threads.length, data.threads.length, hasMore, loadingMore, loadMoreFailed, loadMore]);
 
   // If the focused row disappeared (archived, live update), keep focus in the list.
   useEffect(() => {
@@ -206,8 +226,13 @@ export function ThreadList({
     fn(ids);
   };
 
-  const primary = primaryActionFor(folder);
-  const anyUnread = selectedThreads.some((th) => th.unreadCount > 0);
+  const primary = primaryActionFor(folder, mode);
+  const runPrimary = (ids: string[]) => {
+    if (!primary) return;
+    if (primary.target === 'archive') actions.archive(ids);
+    else actions.move(ids, primary.target);
+  };
+  const { anyUnread, allPinned, allImportant } = bulkSelectionState(selectedThreads);
 
   const labelItems: MenuItem[] = labels.length
     ? labels.map((l) => {
@@ -223,11 +248,26 @@ export function ThreadList({
 
   // Everything beyond archive / delete / read goes into "⋮" so the bar fits a 320px column.
   const moreItems: MenuItem[] = [
+    ...(canCancelScheduled(folder, mode)
+      ? [{ id: 'cancel-scheduled', icon: 'x' as const, label: t('list.cancelScheduled'), onSelect: bulk((ids) => actions.move(ids, 'drafts')) }]
+      : []),
     {
       id: 'unread',
       icon: 'inbox',
       label: anyUnread ? t('list.markUnread') : t('list.markRead'),
       onSelect: bulk((ids) => actions.setRead(ids, !anyUnread)),
+    },
+    {
+      id: 'pin',
+      icon: 'pin',
+      label: allPinned ? t('list.unpin') : t('list.pin'),
+      onSelect: bulk((ids) => actions.setPinned(ids, !allPinned)),
+    },
+    {
+      id: 'important',
+      icon: 'alert',
+      label: allImportant ? t('list.notImportant') : t('list.markImportant'),
+      onSelect: bulk((ids) => actions.setPriority(ids, allImportant ? 'normal' : 'high')),
     },
     ...(folder !== 'spam' && folder !== 'trash'
       ? [{ id: 'spam', icon: 'alert' as const, label: t('list.spam'), onSelect: bulk((ids) => actions.spam(ids)) }]
@@ -265,7 +305,7 @@ export function ThreadList({
     return undefined;
   };
 
-  const canEmptyFolder = (folder === 'spam' || folder === 'trash') && !labelId && !search && !filter && threads.length > 0;
+  const showEmptyFolder = canEmptyFolder(folder, { labelId, search, filter, count: threads.length });
   const emptyCurrentFolder = async () => {
     if (folder !== 'spam' && folder !== 'trash') return;
     setEmptying(true);
@@ -320,16 +360,18 @@ export function ThreadList({
         </span>
         <span className={styles.spacer} />
         <div className={styles.bulkActions}>
-          <IconButton
-            icon={primary.icon}
-            label={t(primary.labelKey, { folder: t('folder.inbox') })}
-            onClick={bulk((ids) => (primary.target === 'archive' ? actions.archive(ids) : actions.move(ids, primary.target)))}
-          />
+          {primary && (
+            <IconButton
+              icon={primary.icon}
+              label={t(primary.labelKey, { folder: t('folder.inbox') })}
+              onClick={bulk(runPrimary)}
+            />
+          )}
           <IconButton
             icon="trash"
-            label={folder === 'trash' ? t('list.deleteForever') : t('list.delete')}
+            label={isDeleteForever(folder) ? t('list.deleteForever') : t('list.delete')}
             onClick={() => {
-              if (folder === 'trash') askDeleteForever(selectedIds);
+              if (isDeleteForever(folder)) askDeleteForever(selectedIds);
               else bulk((ids) => actions.trash(ids))();
             }}
           />
@@ -344,15 +386,15 @@ export function ThreadList({
       ) : (
         <>
         <div className={styles.titleBlock}>
-          <h1 className={styles.title} id={id ? `${id}-title` : undefined}>
+          <h1 className={styles.title} id={`${listId}-title`}>
             {title}
           </h1>
           {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
         </div>
         <span className={styles.spacer} />
-        {canEmptyFolder && (
+        {showEmptyFolder && folder === 'spam' && (
           <Button size="sm" variant="ghost" className={styles.emptyFolderBtn} onClick={() => setConfirmEmpty(true)}>
-            {t(folder === 'spam' ? 'list.emptySpam' : 'list.emptyTrash')}
+            {t('list.emptySpam')}
           </Button>
         )}
         <IconButton
@@ -411,9 +453,16 @@ export function ThreadList({
           title={t(`list.empty.filter.${filter}.title`)}
           text={t('list.empty.filter.text')}
           action={
-            <Button icon="x" onClick={onClearFilter}>
-              {t('list.clearFilter')}
-            </Button>
+            <div className={styles.emptyActions}>
+              {hasMore && (
+                <Button icon="refresh" loading={loadingMore} onClick={loadMore}>
+                  {t('list.loadMore')}
+                </Button>
+              )}
+              <Button icon="x" onClick={onClearFilter}>
+                {t('list.clearFilter')}
+              </Button>
+            </div>
           }
         />
       );
@@ -441,8 +490,8 @@ export function ThreadList({
       <ul
         role="list"
         className={styles.rows}
-        aria-labelledby={id && selectedIds.length === 0 ? `${id}-title` : undefined}
-        aria-label={id && selectedIds.length === 0 ? undefined : title}
+        aria-labelledby={selectedIds.length === 0 ? `${listId}-title` : undefined}
+        aria-label={selectedIds.length === 0 ? undefined : title}
       >
         {threads.map((th) => (
           <ThreadRow
@@ -450,6 +499,7 @@ export function ThreadList({
             thread={th}
             href={hrefFor(th.id)}
             folder={folder}
+            mode={mode}
             active={th.id === effectiveActive}
             open={th.id === openId}
             selected={selection.has(th.id)}
@@ -484,9 +534,9 @@ export function ThreadList({
 
   return (
     <section
-      id={id}
+      id={listId}
       className={styles.list}
-      aria-labelledby={id && selectedIds.length === 0 ? `${id}-title` : undefined}
+      aria-labelledby={selectedIds.length === 0 ? `${listId}-title` : undefined}
       aria-label={selectedIds.length > 0 ? title : undefined}
       onKeyDown={onListKeyDown}
       onFocus={() => {
@@ -498,6 +548,15 @@ export function ThreadList({
     >
       {header}
       <div ref={scrollerRef} className={styles.scroller} data-list-scroller="">
+        {showEmptyFolder && folder === 'trash' && (
+          <div className={styles.trashNotice}>
+            <span>{t('list.trashNotice')}</span>
+            <span aria-hidden="true">·</span>
+            <Button size="sm" variant="ghost" className={styles.dangerGhost} onClick={() => setConfirmEmpty(true)}>
+              {t('list.emptyTrash')}
+            </Button>
+          </div>
+        )}
         {body}
       </div>
       {confirmDelete && (

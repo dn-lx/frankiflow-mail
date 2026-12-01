@@ -1,13 +1,16 @@
 'use client';
 
 import { memo, useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
-import { Avatar, Badge, Checkbox, Icon, IconButton, Menu, type IconName, type MenuItem } from '@/components/ui';
+import { Avatar, Badge, Checkbox, Icon, IconButton, Menu, type MenuItem } from '@/components/ui';
 import type { Folder, Label, ThreadSummary } from '@/lib/backend/types';
 import { formatListTime, type Lang } from '@/lib/i18n';
-import { snoozePresets, type ConcreteFolder } from '@/lib/mail/threads';
+import { snoozePresets } from '@/lib/mail/threads';
+import { hidesStar, isDeleteForever, primaryActionFor, type BackendMode } from './logic';
 import { SnoozeMenu } from './SnoozeMenu';
 import type { ThreadExtras } from './useThreadList';
 import styles from './ThreadList.module.css';
+
+export { primaryActionFor } from './logic';
 
 export interface RowCallbacks {
   open: (thread: ThreadSummary, e: MouseEvent | KeyboardEvent) => void;
@@ -25,6 +28,8 @@ export interface ThreadRowProps {
   thread: ThreadSummary;
   href: string;
   folder: Folder;
+  /** Backend mode; live mode offers no "Cancel scheduled send". */
+  mode: BackendMode;
   active: boolean;
   open: boolean;
   selected: boolean;
@@ -40,14 +45,6 @@ export interface ThreadRowProps {
   lang: Lang;
   t: (key: string, vars?: Record<string, string | number>) => string;
   cb: RowCallbacks;
-}
-
-/** Where the row's "primary" action goes in a folder (archive, or back to the inbox), and how it is labelled. */
-export function primaryActionFor(folder: Folder): { target: ConcreteFolder; labelKey: string; icon: IconName } {
-  if (folder === 'trash') return { target: 'inbox', labelKey: 'list.restore', icon: 'inbox' };
-  if (folder === 'spam') return { target: 'inbox', labelKey: 'list.notSpam', icon: 'inbox' };
-  if (folder === 'archive') return { target: 'inbox', labelKey: 'list.moveTo', icon: 'inbox' };
-  return { target: 'archive', labelKey: 'list.archive', icon: 'archive' };
 }
 
 function shortDateTime(iso: string, lang: Lang): string {
@@ -66,6 +63,7 @@ function ThreadRowImpl({
   thread,
   href,
   folder,
+  mode,
   active,
   open,
   selected,
@@ -92,16 +90,27 @@ function ThreadRowImpl({
       ? thread.participants.join(', ')
       : t('list.me');
   const firstName = toMode ? (recipients ? (recipients.split(', ')[0] ?? '') : '') : (thread.participants[0] ?? '');
-  const trashLike = folder === 'trash';
+  const trashLike = isDeleteForever(folder);
 
-  // Roving tab stop: only the active row's controls are in the tab order.
+  const presets = snoozePresets();
+  const primary = primaryActionFor(folder, mode);
+  const hideStar = hidesStar(folder);
+  const canSnooze = folder !== 'trash' && folder !== 'spam' && folder !== 'drafts' && folder !== 'scheduled' && folder !== 'sent';
+  // Roving tab stop between rows: only the active row's link and controls are in the tab order,
+  // so Tab from the focused row link reaches its star, select, menu and snooze controls.
+  const ctl = active ? 0 : -1;
+  const hasPrimary = primary !== null;
   useEffect(() => {
     const row = rowRef.current;
     if (!row) return;
-    row.querySelectorAll<HTMLElement>('a, input, button:not([data-menu-item])').forEach((el) => {
-      el.tabIndex = active ? 0 : -1;
+    const link = row.querySelector<HTMLElement>('a[data-thread-link]');
+    if (link) link.tabIndex = ctl;
+    // Menu triggers (touch ⋮, snooze) have no tabIndex prop; items inside open menus/dialogs keep theirs.
+    row.querySelectorAll<HTMLElement>('input, button').forEach((el) => {
+      if (el.closest('[role="menu"], dialog')) return;
+      el.tabIndex = ctl;
     });
-  });
+  }, [ctl, selectionMode, hideStar, canSnooze, hasPrimary]);
 
   const onLinkKeyDown = (e: KeyboardEvent<HTMLAnchorElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -134,12 +143,9 @@ function ThreadRowImpl({
     cb.open(thread, e);
   };
 
-  const presets = snoozePresets();
-  const primary = primaryActionFor(folder);
-  const primaryLabel = t(primary.labelKey, { folder: t('folder.inbox') });
-  const canSnooze = folder !== 'trash' && folder !== 'spam' && folder !== 'drafts' && folder !== 'scheduled' && folder !== 'sent';
+  const primaryLabel = primary ? t(primary.labelKey, { folder: t('folder.inbox') }) : '';
   const touchItems: MenuItem[] = [
-    { id: 'primary', icon: primary.icon, label: primaryLabel, onSelect: () => cb.archive(thread.id) },
+    ...(primary ? [{ id: 'primary', icon: primary.icon, label: primaryLabel, onSelect: () => cb.archive(thread.id) }] : []),
     { id: 'trash', icon: 'trash', label: trashLike ? t('list.deleteForever') : t('list.delete'), danger: true, onSelect: () => cb.trash(thread.id) },
     {
       id: 'read',
@@ -168,7 +174,6 @@ function ThreadRowImpl({
 
   const timeIso = folder === 'scheduled' && extras?.scheduledAt ? extras.scheduledAt : thread.lastMessageAt;
   const shownLabels = thread.labelIds.map((id) => labels.get(id)).filter((l): l is Label => !!l);
-  const hideStar = folder === 'spam' || folder === 'trash';
   const showWhen = (folder === 'snoozed' && !!extras?.snoozedUntil) || (folder === 'scheduled' && !!extras?.scheduledAt);
 
   return (
@@ -186,6 +191,7 @@ function ThreadRowImpl({
         .filter(Boolean)
         .join(' ')}
       data-thread-id={thread.id}
+      onFocus={() => cb.focusRow(thread.id)}
     >
       <div className={styles.select}>
         <Avatar name={firstName} size="md" className={styles.avatar} />
@@ -194,12 +200,12 @@ function ThreadRowImpl({
           label={t('list.selectThread', { subject })}
           hideLabel
           checked={selected}
+          tabIndex={ctl}
           onChange={() => undefined}
           onClick={(e) => {
             e.stopPropagation();
             cb.toggleSelect(thread.id, e.shiftKey);
           }}
-          onFocus={() => cb.focusRow(thread.id)}
         />
       </div>
 
@@ -240,15 +246,29 @@ function ThreadRowImpl({
           <span className={styles.subject}>{subject}</span>
           {compact &&
             shownLabels.slice(0, 2).map((l) => (
-              <Badge key={l.id} color={l.color} className={styles.chip}>
-                {l.name}
+              <Badge key={l.id} color={l.color} title={l.name} className={`${styles.chip} ${styles.labelChip}`}>
+                <span className={styles.chipText}>{l.name}</span>
               </Badge>
             ))}
           {compact && shownLabels.length > 2 && <Badge className={styles.chip}>+{shownLabels.length - 2}</Badge>}
           {thread.hasAttachments && <Icon name="paperclip" size={14} className={styles.clip} label={t('list.hasAttachments')} />}
         </span>
-        {!compact && thread.preview && <span className={styles.preview}>{thread.preview}</span>}
-        {(showWhen || (!compact && shownLabels.length > 0)) && (
+        {!compact && (thread.preview || shownLabels.length > 0) && (
+          <span className={styles.previewLine}>
+            {thread.preview && <span className={styles.preview}>{thread.preview}</span>}
+            {shownLabels.length > 0 && (
+              <span className={styles.inlineLabels}>
+                {shownLabels.slice(0, 3).map((l) => (
+                  <Badge key={l.id} color={l.color} title={l.name} className={`${styles.chip} ${styles.labelChip}`}>
+                    <span className={styles.chipText}>{l.name}</span>
+                  </Badge>
+                ))}
+                {shownLabels.length > 3 && <Badge className={styles.chip}>+{shownLabels.length - 3}</Badge>}
+              </span>
+            )}
+          </span>
+        )}
+        {showWhen && (
           <span className={styles.meta}>
             {folder === 'snoozed' && extras?.snoozedUntil && (
               <span className={styles.when}>
@@ -262,13 +282,6 @@ function ThreadRowImpl({
                 {t('list.scheduledFor', { time: shortDateTime(extras.scheduledAt, lang) })}
               </span>
             )}
-            {!compact &&
-              shownLabels.slice(0, 3).map((l) => (
-                <Badge key={l.id} color={l.color} className={styles.chip}>
-                  {l.name}
-                </Badge>
-              ))}
-            {!compact && shownLabels.length > 3 && <Badge className={styles.chip}>+{shownLabels.length - 3}</Badge>}
           </span>
         )}
       </a>
@@ -280,9 +293,9 @@ function ThreadRowImpl({
             label={thread.isStarred ? t('list.unstar') : t('list.star')}
             pressed={thread.isStarred}
             size="sm"
+            tabIndex={ctl}
             className={[styles.star, thread.isStarred && styles.starOn].filter(Boolean).join(' ')}
             onClick={() => cb.setStarred(thread.id, !thread.isStarred)}
-            onFocus={() => cb.focusRow(thread.id)}
           />
         )}
         <div className={styles.touchMenu}>
@@ -293,17 +306,21 @@ function ThreadRowImpl({
       {/* Per-row hover actions; not while several rows are selected (the bulk bar acts then). */}
       {!selectionMode && (
         <div className={styles.hoverActions}>
-          <IconButton icon={primary.icon} label={primaryLabel} size="sm" onClick={() => cb.archive(thread.id)} />
+          {primary && (
+            <IconButton icon={primary.icon} label={primaryLabel} size="sm" tabIndex={ctl} onClick={() => cb.archive(thread.id)} />
+          )}
           <IconButton
             icon="trash"
             label={trashLike ? t('list.deleteForever') : t('list.delete')}
             size="sm"
+            tabIndex={ctl}
             onClick={() => cb.trash(thread.id)}
           />
           <IconButton
             icon={unread ? 'check' : 'inbox'}
             label={unread ? t('list.markRead') : t('list.markUnread')}
             size="sm"
+            tabIndex={ctl}
             onClick={() => cb.setRead(thread.id, unread)}
           />
           {canSnooze && <SnoozeMenu size="sm" onPick={(iso) => cb.snooze(thread.id, iso)} />}

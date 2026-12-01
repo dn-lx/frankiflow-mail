@@ -186,6 +186,43 @@
   overscroll-behavior: contain;
 }
 
+.trashNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--row-pad-x);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.dangerGhost {
+  color: var(--color-danger);
+}
+
+.dangerGhost:active:not(:disabled) {
+  background: var(--color-danger-subtle);
+  color: var(--color-danger);
+}
+
+@media (hover: hover) {
+  .dangerGhost:hover:not(:disabled) {
+    background: var(--color-danger-subtle);
+    color: var(--color-danger);
+  }
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
 .rows {
   list-style: none;
   margin: 0;
@@ -385,12 +422,44 @@
   color: var(--color-text-muted);
 }
 
+.previewLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 .preview {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
+}
+
+.inlineLabels {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 60%;
+  overflow: hidden;
+}
+
+/* Label chips shrink with the row; the name ends with an ellipsis instead of overflowing. */
+.labelChip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.chipText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .meta {
@@ -596,6 +665,36 @@
 
 .end {
   align-self: center;
+}
+
+/* Phones: labels become colour dots (the label colour); the name stays as accessible text and title. */
+@media (max-width: 599px) {
+  .inlineLabels {
+    max-width: none;
+    flex: none;
+  }
+
+  .labelChip {
+    flex: none;
+    gap: 0;
+    padding: 2px;
+    min-height: 0;
+    background: transparent;
+  }
+
+  .labelChip > [aria-hidden="true"] {
+    width: 10px;
+    height: 10px;
+  }
+
+  .chipText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 420px) {

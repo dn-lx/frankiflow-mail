@@ -3,9 +3,10 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import { useToast } from '@/components/ui';
-import type { Folder, Label, Message, MessagePatch } from '@/lib/backend/types';
+import type { Folder, Label, Message, MessagePatch, Priority } from '@/lib/backend/types';
 import { describeError } from '@/lib/i18n';
 import { groupBy, isConcreteFolder, messagesToMove, staysInView, type ConcreteFolder } from '@/lib/mail/threads';
+import { canCancelScheduled } from './logic';
 import type { ThreadListData } from './useThreadList';
 import './strings';
 
@@ -17,6 +18,8 @@ export interface ThreadActions {
   snooze: (ids: readonly string[], isoUntil: string) => void;
   setRead: (ids: readonly string[], read: boolean) => void;
   setStarred: (ids: readonly string[], starred: boolean) => void;
+  setPinned: (ids: readonly string[], pinned: boolean) => void;
+  setPriority: (ids: readonly string[], priority: Priority) => void;
   setLabel: (ids: readonly string[], labelId: string, add: boolean) => void;
   deleteForever: (ids: readonly string[]) => Promise<void>;
 }
@@ -80,6 +83,8 @@ export function useThreadActions({ data, folder, labelId, labels, onRemoved, onC
       if (ids.length === 0) return;
       const { data: d, folder: view } = ref.current;
       const dest: ConcreteFolder = target === 'snooze' ? 'snoozed' : target;
+      // Live scheduled mails are already with the provider: they cannot be cancelled (moved to Drafts) yet.
+      if (view === 'scheduled' && dest === 'drafts' && !canCancelScheduled(view, backend.mode)) return;
       const removes = !staysInView(view, dest);
       // Sidebar counts move with the threads right away (the fetch after the write corrects them).
       const unread = unreadOf(ids);
@@ -107,51 +112,55 @@ export function useThreadActions({ data, folder, labelId, labels, onRemoved, onC
       })();
 
       work.then(
-        async () => {
+        async (prev) => {
           written();
           if (undone) return;
+          toast({
+            tone: 'success',
+            message,
+            actionLabel: prev.length > 0 ? ref.current.t('common.undo') : undefined,
+            onAction:
+              prev.length > 0
+                ? () => {
+                    undone = true;
+                    void (async () => {
+                      try {
+                        const groups = groupBy(prev, (p) => `${p.folder}|${p.snoozedUntil ?? ''}`);
+                        for (const group of groups.values()) {
+                          const first = group[0] as Prev;
+                          await backend.updateMessages(
+                            group.map((p) => p.id),
+                            { folder: first.folder, snoozedUntil: first.snoozedUntil },
+                          );
+                        }
+                        // Counts go back only once the restore has succeeded.
+                        const back: CountDelta = {};
+                        for (const [k, v] of Object.entries(delta) as [Folder, number][]) back[k] = -v;
+                        countDelta(back);
+                        toast({ message: ref.current.t('list.done.undone') });
+                      } catch (err) {
+                        fail(err, 'list.undoFailed');
+                      } finally {
+                        written();
+                        ref.current.data.refresh().catch(() => undefined);
+                      }
+                    })();
+                  }
+                : undefined,
+          });
           await ref.current.data.refresh().catch(() => undefined);
           unhide();
         },
         (err: unknown) => {
           unhide();
+          const back: CountDelta = {};
+          for (const [k, v] of Object.entries(delta) as [Folder, number][]) back[k] = -v;
+          countDelta(back);
           fail(err);
           written();
           ref.current.data.refresh().catch(() => undefined);
         },
       );
-
-      toast({
-        tone: 'success',
-        message,
-        actionLabel: ref.current.t('common.undo'),
-        onAction: () => {
-          undone = true;
-          unhide();
-          const back: CountDelta = {};
-          for (const [k, v] of Object.entries(delta) as [Folder, number][]) back[k] = -v;
-          countDelta(back);
-          void (async () => {
-            try {
-              const prev = await work;
-              const groups = groupBy(prev, (p) => `${p.folder}|${p.snoozedUntil ?? ''}`);
-              for (const group of groups.values()) {
-                const first = group[0] as Prev;
-                await backend.updateMessages(
-                  group.map((p) => p.id),
-                  { folder: first.folder, snoozedUntil: first.snoozedUntil },
-                );
-              }
-              toast({ message: ref.current.t('list.done.undone') });
-            } catch (err) {
-              fail(err, 'list.undoFailed');
-            } finally {
-              written();
-              ref.current.data.refresh().catch(() => undefined);
-            }
-          })();
-        },
-      });
     },
     [backend, countDelta, fail, loadThreads, toast, unreadOf, written],
   );
@@ -260,6 +269,48 @@ export function useThreadActions({ data, folder, labelId, labels, onRemoved, onC
     [backend, fail, loadThreads, written],
   );
 
+  const setPinned = useCallback(
+    (ids: readonly string[], isPinned: boolean) => {
+      if (ids.length === 0) return;
+      const clear = ref.current.data.override(ids, () => ({ isPinned }));
+      void (async () => {
+        try {
+          const msgs = await loadThreads(ids);
+          if (msgs.length) await backend.updateMessages(msgs.map((m) => m.id), { isPinned });
+          toast({ message: ref.current.t(isPinned ? 'list.done.pinned' : 'list.done.unpinned') });
+          written();
+          await ref.current.data.refresh().catch(() => undefined);
+        } catch (err) {
+          fail(err);
+        } finally {
+          clear();
+        }
+      })();
+    },
+    [backend, fail, loadThreads, toast, written],
+  );
+
+  const setPriority = useCallback(
+    (ids: readonly string[], priority: Priority) => {
+      if (ids.length === 0) return;
+      const clear = ref.current.data.override(ids, () => ({ priority }));
+      void (async () => {
+        try {
+          const msgs = await loadThreads(ids);
+          if (msgs.length) await backend.updateMessages(msgs.map((m) => m.id), { priority });
+          toast({ message: ref.current.t(priority === 'high' ? 'list.done.important' : 'list.done.notImportant') });
+          written();
+          await ref.current.data.refresh().catch(() => undefined);
+        } catch (err) {
+          fail(err);
+        } finally {
+          clear();
+        }
+      })();
+    },
+    [backend, fail, loadThreads, toast, written],
+  );
+
   const setLabel = useCallback(
     (ids: readonly string[], labelId: string, add: boolean) => {
       if (ids.length === 0) return;
@@ -341,7 +392,7 @@ export function useThreadActions({ data, folder, labelId, labels, onRemoved, onC
   );
 
   return useMemo(
-    () => ({ archive, trash, spam, move, snooze, setRead, setStarred, setLabel, deleteForever }),
-    [archive, trash, spam, move, snooze, setRead, setStarred, setLabel, deleteForever],
+    () => ({ archive, trash, spam, move, snooze, setRead, setStarred, setPinned, setPriority, setLabel, deleteForever }),
+    [archive, trash, spam, move, snooze, setRead, setStarred, setPinned, setPriority, setLabel, deleteForever],
   );
 }
