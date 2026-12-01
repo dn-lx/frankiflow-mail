@@ -1,8 +1,11 @@
 const BUCKET = "frankiflow-mail-attachments";
 const MAX_FILE = 8 * 1024 * 1024;
 const MAX_TOTAL = 18 * 1024 * 1024;
+const MAX_BODY_BYTES = 25 * 1024 * 1024;
+const MAX_RECIPIENTS = 50;
 const allowedOrigins = new Set([
   "https://develop--frankiflow-mail.netlify.app",
+  "https://main--frankiflow-mail.netlify.app",
   "https://mail.frankiflow.de",
   "https://v2--frankiflow-mail.netlify.app",
   "http://localhost:3000",
@@ -13,6 +16,47 @@ const cleanEmail = (value) => cleanText(value, 320).trim().toLowerCase();
 const asArray = (value) => Array.isArray(value) ? value.map(String).map(v => v.trim()).filter(Boolean) : [];
 class HttpError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
+}
+async function readJsonBody(req, maxBytes, tooLargeCode) {
+  const contentLength = Number(req.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    throw new HttpError(tooLargeCode, 413);
+  }
+  if (!req.body) throw new HttpError("Invalid request JSON.");
+  const reader = req.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new HttpError(tooLargeCode, 413);
+      }
+      chunks.push(value);
+    }
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError("Invalid request JSON.");
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new HttpError("Invalid request JSON.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new HttpError("Invalid request body.");
+  }
+  return parsed;
 }
 function checked(result) {
   if (result.error) throw new Error(result.error.message || "Mail storage request failed");
@@ -141,16 +185,17 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
     let staged, client, delivered = false, deliveryAttempted = false;
     let providerId, replyMessageId = "", scheduledAt;
+    const correlationId = crypto.randomUUID();
     try {
       const authorization = req.headers.get("Authorization");
-      if (!authorization) return json({ error: "Unauthorized" }, 401);
-      let body;
-      try { body = await req.json(); } catch { throw new HttpError("Invalid request JSON."); }
-      if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError("Invalid request body.");
+      if (!authorization || !authorization.trim()) return json({ error: "Unauthorized" }, 401);
+      const contentLength = Number(req.headers.get("content-length"));
+      if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) throw new HttpError("send:too-large", 413);
+      // Authenticate before reading the body, so an unauthenticated caller cannot make us buffer it.
       const serviceRole = env("SUPABASE_SERVICE_ROLE_KEY");
       const bearer = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-      let adminRepair = body.action === "repair-attachments" && serviceRole && bearer === serviceRole;
-      if (body.action === "repair-attachments" && !adminRepair) {
+      let adminRepair = Boolean(serviceRole && bearer === serviceRole);
+      if (!adminRepair) {
         // Valid service JWTs can differ from the runtime's default JWT (for example after rotation).
         // A decoded role is only a hint: the Auth admin endpoint must verify the credential.
         let role;
@@ -174,6 +219,9 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
         const access = checked(await client.from("frankiflow_mail_users").select("user_id").eq("user_id", user.id).eq("active", true).maybeSingle());
         if (!access) return json({ error: "Mailbox access denied" }, 403);
       }
+      const body = await readJsonBody(req, MAX_BODY_BYTES, "send:too-large");
+      // Service credentials may only repair attachments; they have no user to send as.
+      if (adminRepair && body.action !== "repair-attachments") return json({ error: "Unauthorized" }, 401);
       if (body.action === "repair-attachments") {
         if (typeof body.message_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.message_id)) throw new HttpError("A valid internal message ID is required.");
         // User calls read through RLS first; administrative calls already authenticate with the service key.
@@ -187,10 +235,19 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
       }
       if (body.action) throw new HttpError("Unknown mail action.");
       const to = asArray(body.to), cc = asArray(body.cc), bcc = asArray(body.bcc);
-      const subject = cleanText(body.subject, 998) || "(no subject)", text = cleanText(body.text);
-      const html = cleanText(body.html, 900000) || undefined;
+      if (to.length + cc.length + bcc.length > MAX_RECIPIENTS) throw new HttpError("Too many recipients (maximum 50).", 400);
+      if (!to.length && !cc.length && !bcc.length) throw new HttpError("Recipient required");
+      const rawSubject = body.subject == null ? "" : String(body.subject);
+      const rawText = body.text == null ? "" : String(body.text);
+      const rawHtml = body.html == null ? "" : String(body.html);
+      if (rawSubject.length > 998 || rawText.length > 100000 || rawHtml.length > 900000) {
+        throw new HttpError("send:too-large", 400);
+      }
+      // Limits are checked on the raw values above; normalise only after that.
+      const subject = cleanText(rawSubject, 998).replace(/[\r\n]+/g, " ").trim() || "(no subject)";
+      const text = cleanText(rawText);
+      const html = cleanText(rawHtml, 900000) || undefined;
       scheduledAt = body.scheduledAt ? new Date(String(body.scheduledAt)) : null;
-      if (!to.length) throw new HttpError("Recipient required");
       if (scheduledAt && Number.isNaN(scheduledAt.getTime())) throw new HttpError("Invalid schedule time");
       if (scheduledAt && scheduledAt.getTime() < Date.now() + 60000) throw new HttpError("Scheduled time must be at least one minute in the future");
       const attachments = decodeAttachments(body.attachments);
@@ -235,7 +292,9 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
       await archiveFiles(client, row, attachments);
       const headers = replyMessageId ? { "In-Reply-To": replyMessageId, References: replyMessageId } : undefined;
       deliveryAttempted = true;
-      const sendResult = await resend.emails.send({ from: `${row.from_name} <${row.from_address}>`, to,
+      const sendResult = await resend.emails.send({ from: `${row.from_name} <${row.from_address}>`,
+        // Resend requires `to`; a Cc/Bcc-only message goes to the sender's own address.
+        to: to.length ? to : [row.from_address],
         cc: cc.length ? cc : undefined, bcc: bcc.length ? bcc : undefined, replyTo: row.from_address, subject,
         text: text || (html ? undefined : " "), html, scheduledAt: scheduledAt?.toISOString(),
         attachments: attachments.length ? attachments.map(({ bytes, ...file }) => file) : undefined, headers,
@@ -272,10 +331,14 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
       return json({ ok: true, id: sent.id, thread_id: threadId, from: row.from_address, message_id: internetMessageId,
         mail_message_id: id, scheduled_at: scheduledAt?.toISOString() || null, attachments_archived: attachments.length });
     } catch (error) {
-      logger.error("Mail operation failed:", error instanceof Error ? error.message : "Unexpected error");
+      const category = error instanceof HttpError ? "request"
+        : delivered ? "post_delivery"
+        : deliveryAttempted ? "provider"
+        : "internal";
+      logger.error("Mail operation failed", { category, correlationId });
       if (delivered) return json({ ok: true, id: providerId, mail_message_id: staged?.id, thread_id: staged?.thread_id,
         warning: "Email accepted by the provider, but its Sent status could not be updated. Its files are saved in Drafts. Do not resend the email.", scheduled_at: scheduledAt?.toISOString() || null });
-      if (deliveryAttempted && staged) return json({ error: "Delivery could not be confirmed. A draft with the original files has been kept. Check delivery with your administrator before retrying; do not resend automatically.", mail_message_id: staged.id, delivery_unconfirmed: true }, 502);
+      if (deliveryAttempted && staged) return json({ error: "send:unconfirmed", correlation_id: correlationId, mail_message_id: staged.id, delivery_unconfirmed: true }, 502);
       if (staged && client) {
         // Remove only this request's unsent staged copy. Original user drafts remain intact.
         try {
@@ -284,7 +347,8 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
           checked(await client.from("frankiflow_mail_messages").delete().eq("id", staged.id).eq("folder", "drafts"));
         } catch { logger.warn("An unsent staged copy could not be cleaned up."); }
       }
-      return json({ error: error instanceof Error ? error.message : "Unexpected error" }, error instanceof HttpError ? error.status : 500);
+      if (error instanceof HttpError) return json({ error: error.message, correlation_id: correlationId }, error.status);
+      return json({ error: "send:failed", correlation_id: correlationId }, 500);
     }
   };
 }

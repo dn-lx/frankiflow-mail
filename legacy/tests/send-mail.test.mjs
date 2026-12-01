@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, decodeAttachments } from "../supabase/functions/send-mail/handler.mjs";
+import { createHandler, decodeAttachments } from "../../supabase/functions/send-mail/handler.mjs";
 
 const account = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", address: "sender@example.com", display_name: "Sender" };
 const pdf = new Uint8Array([37, 80, 68, 70, 45, 0, 255, 128, 10]);
@@ -63,6 +63,8 @@ function fixture(options = {}) {
     emails = {
       send: async (payload, request) => {
         state.sends++; state.events.push("provider-send"); state.payload = payload; state.providerRequest = request;
+        // Like Resend, reject a message without a `to` recipient.
+        if (!Array.isArray(payload.to) || !payload.to.length) return { data: null, error: { name: "validation_error", message: "Missing `to` field.", statusCode: 422 } };
         if (state.networkFailure) throw new Error("Provider response lost");
         if (state.failProvider) return { error: { message: "Provider rejected message", statusCode: 422 } };
         if (state.sdkNetworkFailure) return { data: null, error: { name: "application_error", statusCode: null, message: "Unable to fetch data" } };
@@ -80,7 +82,7 @@ function fixture(options = {}) {
   }
   const handler = createHandler({ createClient: () => client, Resend,
     env: name => ({ SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "public", SUPABASE_SERVICE_ROLE_KEY: "test-service-only", RESEND_API_KEY: "test-provider" })[name],
-    fetchImpl: async url => url.includes("/auth/v1/admin/users") ? Response.json({}, { status: state.adminProbeAllowed ? 200 : 403 }) : new Response(pdf), logger: { warn() {}, error() {} },
+    fetchImpl: async url => url.includes("/auth/v1/admin/users") ? Response.json({}, { status: state.adminProbeAllowed ? 200 : 403 }) : new Response(pdf), logger: options.logger || { warn() {}, error() {} },
   });
   async function request(body = {}, token = "user", origin = "https://develop--frankiflow-mail.netlify.app") {
     const response = await handler(new Request("https://example.supabase.co/functions/v1/send-mail", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, Origin: origin },
@@ -192,7 +194,7 @@ test("ambiguous provider network failure keeps the original archived bytes for r
   const { state, request } = fixture({ networkFailure: true });
   const result = await request();
   assert.equal(result.status, 502); assert.equal(result.body.delivery_unconfirmed, true);
-  assert.match(result.body.error, /do not resend automatically/);
+  assert.equal(result.body.error, "send:unconfirmed");
   assert.equal(state.files.size, 1); assert.equal(state.tables.frankiflow_mail_messages.length, 1);
 });
 
@@ -219,5 +221,117 @@ test("SDK transport errors returned as data retain attachment recovery copies", 
   const { state, request } = fixture({ sdkNetworkFailure: true });
   const result = await request();
   assert.equal(result.status, 502); assert.equal(result.body.delivery_unconfirmed, true);
+  assert.equal(result.body.error, "send:unconfirmed");
   assert.equal(state.files.size, 1); assert.equal(state.tables.frankiflow_mail_attachments.length, 1);
+});
+
+test("main branch deploy origin is allowed", async () => {
+  const { request } = fixture();
+  const result = await request({}, "user", "https://main--frankiflow-mail.netlify.app");
+  assert.equal(result.response.headers.get("Access-Control-Allow-Origin"), "https://main--frankiflow-mail.netlify.app");
+});
+
+test("oversized subject, text, or html is rejected with 400 send:too-large instead of truncated", async () => {
+  const { state, request } = fixture();
+  for (const patch of [
+    { subject: "s".repeat(999) },
+    { text: "t".repeat(100001) },
+    { html: "h".repeat(900001) },
+  ]) {
+    const result = await request(patch);
+    assert.equal(result.status, 400);
+    assert.equal(result.body.error, "send:too-large");
+  }
+  assert.equal(state.sends, 0);
+});
+
+test("more than 50 total recipients is rejected with 400", async () => {
+  const { state, request } = fixture();
+  const to = Array.from({ length: 20 }, (_, i) => `to${i}@example.com`);
+  const cc = Array.from({ length: 20 }, (_, i) => `cc${i}@example.com`);
+  const bcc = Array.from({ length: 11 }, (_, i) => `bcc${i}@example.com`);
+  const result = await request({ to, cc, bcc });
+  assert.equal(result.status, 400);
+  assert.equal(state.sends, 0);
+});
+
+test("accepts cc or bcc without to", async () => {
+  const { state, request } = fixture();
+  const ccOnly = await request({ to: [], cc: ["cc@example.com"], attachments: [] });
+  assert.equal(ccOnly.status, 200);
+  const bccOnly = await request({ to: [], bcc: ["bcc@example.com"], attachments: [] });
+  assert.equal(bccOnly.status, 200);
+  assert.equal(state.sends, 2);
+});
+
+test("a Bcc-only send addresses `to` to the sender and keeps the Bcc list", async () => {
+  const { state, request } = fixture();
+  const result = await request({ to: [], bcc: ["hidden@example.com"], attachments: [] });
+  assert.equal(result.status, 200);
+  assert.deepEqual(state.payload.to, [account.address]);
+  assert.deepEqual(state.payload.bcc, ["hidden@example.com"]);
+  assert.equal(state.payload.cc, undefined);
+  assert.deepEqual(state.tables.frankiflow_mail_messages[0].to_addresses, []);
+});
+
+test("subject is normalised after the raw length check", async () => {
+  const { state, request } = fixture();
+  assert.equal((await request({ subject: "   \r\n  " })).status, 200);
+  assert.equal(state.payload.subject, "(no subject)");
+  assert.equal((await request({ subject: "  Hello\r\nBcc: x@example.com  " })).status, 200);
+  assert.equal(state.payload.subject, "Hello Bcc: x@example.com");
+});
+
+test("verifies the user before reading the request body", async () => {
+  let bodyRead = false;
+  const handler = createHandler({
+    createClient: () => ({ auth: { getUser: async () => ({ data: { user: null }, error: { message: "Invalid JWT" } }) } }),
+    Resend: class {},
+    env: () => "val",
+    logger: { warn() {}, error() {} },
+  });
+  const body = new ReadableStream({ pull(controller) { bodyRead = true; controller.enqueue(new TextEncoder().encode("{}")); controller.close(); } }, { highWaterMark: 0 });
+  const res = await handler(new Request("https://example.supabase.co/functions/v1/send-mail", {
+    method: "POST", headers: { Authorization: "Bearer bad" }, body, duplex: "half",
+  }));
+  assert.equal(res.status, 401);
+  assert.equal(bodyRead, false);
+});
+
+test("provider/DB errors return send:failed and log category + correlationId without raw error text", async () => {
+  const errors = [];
+  const { request } = fixture({
+    failProvider: true,
+    logger: { warn() {}, error: (msg, meta) => errors.push({ msg, meta }) },
+  });
+  const result = await request();
+  assert.equal(result.status, 500);
+  assert.equal(result.body.error, "send:failed");
+  assert.ok(result.body.correlation_id);
+  assert.equal(errors.length, 1);
+  assert.deepEqual(Object.keys(errors[0].meta).sort(), ["category", "correlationId"]);
+  assert.equal(JSON.stringify(errors).includes("Provider rejected message"), false);
+});
+
+test("rejects missing Authorization before reading body and rejects bodies over 25 MB", async () => {
+  const errors = [];
+  const handler = createHandler({
+    createClient: () => { throw new Error("should not be called"); },
+    Resend: class {},
+    env: () => "val",
+    logger: { warn() {}, error: (msg, meta) => errors.push({ msg, meta }) },
+  });
+  const noAuth = await handler(new Request("https://example.supabase.co/functions/v1/send-mail", {
+    method: "POST",
+    body: "{not-json",
+  }));
+  assert.equal(noAuth.status, 401);
+
+  const tooBig = await handler(new Request("https://example.supabase.co/functions/v1/send-mail", {
+    method: "POST",
+    headers: { Authorization: "Bearer user", "Content-Length": String(26 * 1024 * 1024) },
+    body: "{}",
+  }));
+  assert.equal(tooBig.status, 413);
+  assert.equal((await tooBig.json()).error, "send:too-large");
 });
