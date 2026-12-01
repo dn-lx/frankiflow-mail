@@ -45,7 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   conversationView: true,
   loadRemoteImages: 'ask',
   undoSendSeconds: 5,
-  language: 'de',
+  language: 'en',
 };
 
 export function createMemoryStorage(): Storage {

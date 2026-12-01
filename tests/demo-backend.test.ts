@@ -127,6 +127,54 @@ describe('folders', () => {
     }
   });
 
+  it('all excludes drafts and scheduled; starred excludes trash and spam', async () => {
+    const backend = await signedInBackend();
+    const { id } = await backend.saveDraft(makeDraft({ subject: 'Entwurf Ordner' }));
+    const all = await listAll(backend, 'all');
+    assert.equal(all.some((t) => t.id === 'th-37'), false, 'scheduled thread in all');
+    assert.equal(all.some((t) => t.latestMessageId === id), false, 'draft in all');
+
+    await backend.updateMessages(['msg-44', 'msg-43'], { isStarred: true });
+    const starred = (await listAll(backend, 'starred')).map((t) => t.id);
+    assert.equal(starred.includes('th-44'), false);
+    assert.equal(starred.includes('th-43'), false);
+  });
+
+  it('counts use the list predicate: unread only, spam not in all', async () => {
+    const backend = await signedInBackend();
+    await backend.saveDraft(makeDraft({ subject: 'Gelesener Entwurf' }));
+    const counts = await backend.counts();
+    assert.equal(counts.drafts, 0);
+    assert.equal(counts.scheduled, 0);
+    assert.ok((counts.spam ?? 0) >= 1);
+    const allBefore = counts.all ?? 0;
+    await backend.updateMessages(['msg-43'], { isRead: true });
+    assert.equal((await backend.counts()).all, allBefore);
+  });
+
+  it('pinned threads beyond the first page are still returned, before unpinned ones', async () => {
+    const backend = await signedInBackend();
+    const inbox = await listAll(backend, 'inbox', INFO);
+    const toPin = inbox.slice(0, 6).map((t) => t.latestMessageId);
+    await backend.updateMessages(toPin, { isPinned: true });
+    const expected = (await listAll(backend, 'inbox', INFO)).map((t) => t.id);
+
+    const walked: ThreadSummary[] = [];
+    let before: string | undefined;
+    for (let page = 0; page < 50; page += 1) {
+      const q: ThreadQuery = { folder: 'inbox', mailboxId: INFO, limit: 2 };
+      if (before) q.before = before;
+      const result = await backend.listThreads(q);
+      walked.push(...result.threads);
+      before = result.nextBefore;
+      if (!before) break;
+    }
+    assert.deepEqual(walked.map((t) => t.id), expected);
+    const firstUnpinned = walked.findIndex((t) => !t.isPinned);
+    assert.ok(firstUnpinned >= 6);
+    assert.equal(walked.slice(firstUnpinned).some((t) => t.isPinned), false);
+  });
+
   it('starred shows only starred threads', async () => {
     const backend = await signedInBackend();
     const threads = await listAll(backend, 'starred');
@@ -417,6 +465,32 @@ describe('send', () => {
     assert.equal(reply.threadId, 'th-03');
   });
 
+  it('a past or invalid scheduledAt rejects with invalid:schedule and sends nothing', async () => {
+    const backend = await signedInBackend();
+    const past = new Date(Date.now() - DAY_MS).toISOString();
+    await assert.rejects(backend.send(makeDraft({ subject: 'Zu spät', scheduledAt: past })), {
+      message: 'invalid:schedule',
+    });
+    await assert.rejects(backend.send(makeDraft({ subject: 'Zu spät', scheduledAt: 'morgen' })), {
+      message: 'invalid:schedule',
+    });
+    const sent = await listAll(backend, 'sent', INFO);
+    assert.equal(sent.some((t) => t.subject === 'Zu spät'), false);
+  });
+
+  it('a scheduledAt less than one minute ahead rejects like live, and one minute ahead is accepted', async () => {
+    const backend = await signedInBackend();
+    const soon = new Date(Date.now() + 30_000).toISOString();
+    await assert.rejects(backend.send(makeDraft({ subject: 'Zu knapp', scheduledAt: soon })), {
+      message: 'invalid:schedule',
+    });
+    const scheduled = await listAll(backend, 'scheduled', INFO);
+    assert.equal(scheduled.some((t) => t.subject === 'Zu knapp'), false);
+    const later = new Date(Date.now() + 2 * 60_000).toISOString();
+    const result = await backend.send(makeDraft({ subject: 'Knapp genug', scheduledAt: later }));
+    assert.equal(result.ok, true);
+  });
+
   it('a future scheduledAt lands in Scheduled, not Sent', async () => {
     const backend = await signedInBackend();
     const scheduledAt = new Date(Date.now() + 2 * DAY_MS).toISOString();
@@ -429,6 +503,117 @@ describe('send', () => {
     assert.ok(scheduled.some((t) => t.latestMessageId === result.messageId));
     const sent = await listAll(backend, 'sent', INFO);
     assert.equal(sent.some((t) => t.latestMessageId === result.messageId), false);
+  });
+});
+
+describe('labels, settings and listeners', () => {
+  it('updateLabel renames and recolours a label', async () => {
+    const backend = await signedInBackend();
+    const label = await backend.updateLabel('lbl-privat', { name: '  Persönlich ', color: '#123456' });
+    assert.deepEqual(label, { id: 'lbl-privat', name: 'Persönlich', color: '#123456' });
+    const stored = (await backend.listLabels()).find((l) => l.id === 'lbl-privat');
+    assert.deepEqual(stored, label);
+    await assert.rejects(backend.updateLabel('lbl-missing', { name: 'X' }), { message: 'not-found' });
+    await assert.rejects(backend.updateLabel('lbl-privat', { name: '  ' }), { message: 'invalid:label-name' });
+  });
+
+  it('new users default to English', async () => {
+    const backend = await signedInBackend();
+    assert.equal((await backend.getSettings()).language, 'en');
+  });
+
+  it('a throwing listener does not stop the others', async () => {
+    const backend = await signedInBackend();
+    let called = 0;
+    const offBad = backend.onChange(() => {
+      throw new Error('boom');
+    });
+    const offGood = backend.onChange(() => {
+      called += 1;
+    });
+    await backend.updateMessages(['msg-02'], { isRead: true });
+    offBad();
+    offGood();
+    assert.ok(called >= 1);
+  });
+});
+
+describe('ai', () => {
+  it('aiGenerate builds greeting, 1–3 paragraphs and sign-off', async () => {
+    const backend = await signedInBackend();
+    const short = await backend.aiGenerate({
+      prompt: '  ask the customer for a key handover date ',
+      tone: 'neutral',
+      length: 'short',
+      language: 'en',
+    });
+    assert.equal(short.subject, 'Ask the customer for a key handover date');
+    const shortParts = short.text.split('\n\n');
+    assert.equal(shortParts.length, 3);
+    assert.equal(shortParts[0], 'Hello,');
+    assert.ok(shortParts[1].includes('ask the customer for a key handover date'));
+    assert.equal(shortParts[2], 'Kind regards');
+
+    const long = await backend.aiGenerate({
+      prompt: 'x'.repeat(100),
+      tone: 'formal',
+      length: 'long',
+      language: 'de',
+    });
+    assert.equal(long.subject.length, 60);
+    const longParts = long.text.split('\n\n');
+    assert.equal(longParts.length, 5);
+    assert.equal(longParts[0], 'Sehr geehrte Damen und Herren,');
+    assert.equal(longParts[4], 'Mit freundlichen Grüßen');
+
+    const medium = await backend.aiGenerate({
+      prompt: 'confirm',
+      tone: 'friendly',
+      length: 'medium',
+      language: 'fr',
+    });
+    assert.equal(medium.text.split('\n\n').length, 4);
+  });
+
+  it('aiGenerate replies with a single Re: prefix', async () => {
+    const backend = await signedInBackend();
+    for (const subject of ['Angebot', 'Re: Angebot', 'RE: AW: Angebot']) {
+      const draft = await backend.aiGenerate({
+        prompt: 'accept the offer',
+        tone: 'concise',
+        length: 'short',
+        language: 'en',
+        reply: { subject, text: 'Hallo' },
+      });
+      assert.equal(draft.subject, 'Re: Angebot');
+    }
+  });
+
+  it('aiTranslate prefixes the target and detects German', async () => {
+    const backend = await signedInBackend();
+    assert.deepEqual(await backend.aiTranslate({ text: 'Schöne Grüße', targetLanguage: 'en' }), {
+      text: '[en] Schöne Grüße',
+      detectedLanguage: 'de',
+    });
+    assert.deepEqual(await backend.aiTranslate({ text: 'Hello', targetLanguage: 'fr' }), {
+      text: '[fr] Hello',
+      detectedLanguage: 'en',
+    });
+  });
+
+  it('empty or too long input rejects with ai:invalid', async () => {
+    const backend = await signedInBackend();
+    const base = { tone: 'neutral', length: 'short', language: 'en' } as const;
+    await assert.rejects(backend.aiGenerate({ ...base, prompt: '   ' }), { message: 'ai:invalid' });
+    await assert.rejects(backend.aiGenerate({ ...base, prompt: 'x'.repeat(2001) }), {
+      message: 'ai:invalid',
+    });
+    await assert.rejects(backend.aiTranslate({ text: '', targetLanguage: 'en' }), {
+      message: 'ai:invalid',
+    });
+    await assert.rejects(backend.aiTranslate({ text: 'x'.repeat(20001), targetLanguage: 'en' }), {
+      message: 'ai:invalid',
+    });
   });
 });
 

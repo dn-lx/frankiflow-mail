@@ -148,9 +148,11 @@ export function messagePatchToRow(patch: MessagePatch, now = new Date().toISOStr
 }
 
 export function draftToRow(draft: Draft, mailbox: Mailbox, threadId: string | null): Row {
-  // Legacy deliberately saves neither attachments nor reply headers in a draft.
+  // A draft's in_reply_to holds the parent's message id (not an RFC header) so a reopened
+  // draft still replies in its thread. Attachments are not saved: see the brief report.
   return {
     account_id: mailbox.id, thread_id: threadId, direction: 'draft', folder: 'drafts',
+    in_reply_to: draft.inReplyToMessageId || null,
     from_address: mailbox.address, to_addresses: draft.to, cc_addresses: draft.cc, bcc_addresses: draft.bcc,
     subject: draft.subject || '', text_body: draft.text || '', html_body: draft.html || '',
     preview: (draft.text || '').replace(/\s+/g, ' ').slice(0, 180),
@@ -158,7 +160,7 @@ export function draftToRow(draft: Draft, mailbox: Mailbox, threadId: string | nu
   };
 }
 
-// Summaries come from messages; the browser never reads/writes the threads table.
+// Summaries come from messages; the browser never reads the threads table (it only inserts one for a threadless reply draft).
 export function threadsFromMessages(messages: Message[]): ThreadSummary[] {
   const groups = new Map<string, Message[]>();
   for (const message of messages) {
@@ -183,26 +185,31 @@ export function threadsFromMessages(messages: Message[]): ThreadSummary[] {
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system', density: 'comfortable', readingPane: 'right', conversationView: true,
-  loadRemoteImages: 'ask', undoSendSeconds: 5, language: 'de',
+  loadRemoteImages: 'ask', undoSendSeconds: 5, language: 'en',
 };
 
+function readingPane(value: unknown): Settings['readingPane'] | undefined {
+  return value === 'right' || value === 'bottom' || value === 'off' ? value : undefined;
+}
+
 export function settingsFromRow(settings: Row = {}, local: Row = {}): Settings {
-  const pane = settings.preview_pane === 'off' ? 'off'
-    : settings.preview_pane === 'bottom' || local.readingPane === 'bottom' ? 'bottom' : 'right';
+  // The stored DB value wins; the local cache is only a hint while no DB row exists.
+  const pane = readingPane(settings.preview_pane) ?? readingPane(local.readingPane) ?? 'right';
   return {
     theme: settings.theme === 'light' || settings.theme === 'dark' ? settings.theme : 'system',
     density: settings.density === 'compact' ? 'compact' : 'comfortable', readingPane: pane,
     conversationView: boolean(settings.conversation_view, true),
     loadRemoteImages: local.loadRemoteImages === 'always' ? 'always' : 'ask',
     undoSendSeconds: local.undoSendSeconds === 0 || local.undoSendSeconds === 10 ? local.undoSendSeconds : 5,
-    language: local.language === 'en' ? 'en' : 'de',
+    language: local.language === 'de' ? 'de' : 'en',
   };
 }
 
 export function settingsToRow(settings: Settings, previous: Row = {}): Row {
   const result: Row = {
     ...previous, theme: settings.theme, density: settings.density,
-    preview_pane: settings.readingPane === 'bottom' ? 'right' : settings.readingPane,
+    // 'bottom' is folded into preview_pane (docs/v2/live-contract.md); legacy treats it as unknown.
+    preview_pane: settings.readingPane,
     conversation_view: settings.conversationView, updated_at: new Date().toISOString(),
   };
   delete result.created_at;

@@ -66,15 +66,18 @@ export function getBackend(): Promise<MailBackend> {
 /** Stores the mode and reloads the app (dropping a `?demo=` URL flag). */
 export function setMode(mode: Mode): void {
   const storage = safeStorage();
+  let stored = false;
   try {
-    if (mode === 'demo') storage?.setItem(MODE_KEY, 'demo');
-    else storage?.setItem(MODE_KEY, 'live');
+    storage?.setItem(MODE_KEY, mode);
+    stored = storage?.getItem(MODE_KEY) === mode;
   } catch {
-    /* storage full or blocked; reload still applies URL/env mode */
+    /* storage full or blocked; fall back to the URL flag below */
   }
   backendPromise = null;
   if (typeof window === 'undefined') return;
   const url = new URL(window.location.href);
-  url.searchParams.delete('demo');
+  // Without a stored mode, only `?demo=1` can carry demo mode across the reload.
+  if (mode === 'demo' && !stored) url.searchParams.set('demo', '1');
+  else url.searchParams.delete('demo');
   window.location.replace(url.toString());
 }

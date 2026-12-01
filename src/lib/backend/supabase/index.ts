@@ -3,10 +3,11 @@ import type {
   AttachmentMeta, Draft, Folder, MailBackend, Mailbox, Message, OutgoingAttachment,
   SendResult, Settings, Signature, Template, ThreadQuery, UserSession,
 } from '../types.ts';
+import { validateGenerate, validateTranslate } from '../ai-validate.ts';
 import { supabase } from './client.ts';
 import { ATTACHMENT_BUCKET, CONFIG } from './config.ts';
 import {
-  attachmentFromRow, draftToRow, labelFromRow, mailboxFromRow, messageFromRow,
+  addresses, attachmentFromRow, draftToRow, labelFromRow, mailboxFromRow, messageFromRow,
   messagePatchToRow, row, rows, settingsFromRow, settingsToLocal, settingsToRow,
   string, threadsFromMessages, type Row,
 } from './map.ts';
@@ -17,20 +18,28 @@ const TABLE = {
   attachments: 'frankiflow_mail_attachments', labels: 'frankiflow_mail_labels',
   messageLabels: 'frankiflow_mail_message_labels', contacts: 'frankiflow_mail_contacts',
   settings: 'frankiflow_mail_settings', signatures: 'frankiflow_mail_signatures',
-  templates: 'frankiflow_mail_templates',
+  templates: 'frankiflow_mail_templates', threads: 'frankiflow_mail_threads',
 } as const;
 
 const FOLDERS: Folder[] = ['inbox', 'sent', 'drafts', 'scheduled', 'snoozed', 'archive', 'spam', 'trash', 'starred', 'all'];
 const PAGE_SIZE = 1000;
 const MAX_FILE = 8 * 1024 * 1024;
 const MAX_TOTAL = 18 * 1024 * 1024;
+const RECIPIENT_SCAN_BATCH = 200;
+// Recipient (`to:`/`cc:`) search filters in the browser. A page stops after the soft limit once it
+// has at least one match; without a match it keeps scanning up to the hard cap. Known limit: an
+// account with no match in 25000 consecutive rows still gets an empty page with a cursor, and
+// the list then offers "load more" for the next 25000 rows.
+const RECIPIENT_SCAN_LIMIT = 5000;
+const RECIPIENT_SCAN_MAX = 25_000;
+const AI_TIMEOUT_MS = 30_000;
 const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 // Return codes only: provider/DB messages can contain addresses or message content.
 function errorFor(value: unknown, fallback = 'db:unknown'): Error {
   const detail = row(value);
   const message = value instanceof Error ? value.message : string(detail.message);
-  if (/^(auth:(invalid|not-authorized|required)|network:offline|permission:denied|send:(failed|unconfirmed)|not-found|mode:live-only|db:[\w-]+)$/.test(message)) {
+  if (/^(auth:(invalid|not-authorized|required)|network:offline|permission:denied|send:(failed|unconfirmed)|not-found|mode:live-only|invalid:[\w-]+|ai:(invalid|unavailable|limit|blocked|failed)|db:[\w-]+)$/.test(message)) {
     return new Error(message);
   }
   const code = string(detail.code);
@@ -102,9 +111,14 @@ function selectMessages(selection = '*', head = false) {
 }
 type MessageQuery = ReturnType<typeof selectMessages>;
 
+// One folder policy for lists and counts, matching the demo backend:
+// `all` excludes spam, trash, drafts and scheduled; `starred` excludes trash and spam.
 function inFolder(query: MessageQuery, folder: Folder, now: string): MessageQuery {
-  if (folder === 'all') return query; // Legacy has no All view; v2 includes every visible folder.
-  if (folder === 'starred') return query.eq('is_starred', true).or('folder.neq.trash,folder.is.null');
+  if (folder === 'all') {
+    return query.or('folder.is.null,folder.not.in.(spam,trash,drafts,scheduled)')
+      .or('direction.is.null,direction.neq.draft');
+  }
+  if (folder === 'starred') return query.eq('is_starred', true).or('folder.is.null,folder.not.in.(trash,spam)');
   if (folder === 'inbox') {
     return query.or(`folder.eq.inbox,and(folder.eq.snoozed,snoozed_until.lte.${quoted(now)})`);
   }
@@ -114,7 +128,7 @@ function inFolder(query: MessageQuery, folder: Folder, now: string): MessageQuer
   return query.eq('folder', folder);
 }
 
-function byMessageDate(query: MessageQuery, operator: 'lt' | 'gt', date: string): MessageQuery {
+function byMessageDate(query: MessageQuery, operator: 'lt' | 'gte', date: string): MessageQuery {
   const value = quoted(date);
   return query.or(`received_at.${operator}.${value},and(received_at.is.null,sent_at.${operator}.${value}),and(received_at.is.null,sent_at.is.null,created_at.${operator}.${value})`);
 }
@@ -142,10 +156,12 @@ function applySearch(query: MessageQuery, tokens: SearchToken[], now: string): M
   tokens.forEach((token, index) => {
     const { key, value } = token;
     const lower = value.toLowerCase();
-    if (key === 'from') query = query.ilike('from_address', pattern(value));
-    else if (key === 'subject') query = query.ilike('subject', pattern(value));
-    // text[] has no ilike operator. Array containment is exact, safely encoded by the SDK.
-    else if (key === 'to') query = query.contains('to_addresses', [value]);
+    if (key === 'from') {
+      const valuePattern = quoted(pattern(value));
+      query = query.or(`from_address.ilike.${valuePattern},from_name.ilike.${valuePattern}`);
+    } else if (key === 'subject') query = query.ilike('subject', pattern(value));
+    // `to:` is matched in the browser (matchesRecipients): text[] columns have no ilike operator.
+    else if (key === 'to') return;
     else if (key === 'label') query = query.ilike(`search_label_${index}.label.name`, pattern(value));
     else if (key === 'is') {
       if (lower === 'unread') query = query.or('is_read.eq.false,is_read.is.null');
@@ -161,8 +177,9 @@ function applySearch(query: MessageQuery, tokens: SearchToken[], now: string): M
     } else if (key === 'in' && FOLDERS.includes(lower as Folder)) {
       query = inFolder(query, lower as Folder, now);
     } else if (key === 'before' || key === 'after') {
+      // A bare date means midnight UTC (as in the demo): `after:` includes that day, `before:` excludes it.
       const stamp = Date.parse(value);
-      if (Number.isFinite(stamp)) query = byMessageDate(query, key === 'before' ? 'lt' : 'gt', new Date(stamp).toISOString());
+      if (Number.isFinite(stamp)) query = byMessageDate(query, key === 'before' ? 'lt' : 'gte', new Date(stamp).toISOString());
     } else if (!key) {
       const valuePattern = quoted(pattern(value));
       query = query.or(['subject', 'from_address', 'from_name', 'preview', 'text_body']
@@ -171,6 +188,15 @@ function applySearch(query: MessageQuery, tokens: SearchToken[], now: string): M
   });
   return query;
 }
+
+/** `to:` terms match To, Cc and Bcc case-insensitively and partially (like the demo backend). */
+function matchesRecipients(message: Row, terms: string[]): boolean {
+  const haystack = [...addresses(message.to_addresses), ...addresses(message.cc_addresses),
+    ...addresses(message.bcc_addresses)].join(' ').toLowerCase();
+  return terms.every(term => haystack.includes(term));
+}
+
+function cursorOf(message: Row): string { return `${string(message.created_at)}|${string(message.id)}`; }
 
 function beforeCursor(query: MessageQuery, cursor?: string): MessageQuery {
   if (!cursor) return query;
@@ -443,9 +469,11 @@ export function createSupabaseBackend(): MailBackend {
       const mailboxes = await mailboxesFor(auth.user.userId);
       const mailbox = mailboxes.find(account => account.id === draft.mailboxId);
       if (!mailbox || !mailbox.canSend) return { ok: false, error: 'permission:denied' };
-      if (!draft.to.length || draft.attachments.length > 14) return { ok: false, error: 'send:failed' };
+      // At least one recipient in To, Cc or Bcc (the send-mail Edge Function accepts Cc/Bcc-only mail).
+      if (!draft.to.length && !draft.cc.length && !draft.bcc.length) return { ok: false, error: 'compose:invalid-recipient' };
+      if (draft.attachments.length > 14) return { ok: false, error: 'send:failed' };
       if (draft.scheduledAt && (!Number.isFinite(Date.parse(draft.scheduledAt))
-        || Date.parse(draft.scheduledAt) < Date.now() + 60_000)) return { ok: false, error: 'send:failed' };
+        || Date.parse(draft.scheduledAt) < Date.now() + 60_000)) return { ok: false, error: 'invalid:schedule' };
       const context = await draftContext(draft);
       // Composer sanitizes HTML before calling the backend. Parsing here only extracts CID files.
       const inline = extractInlineImages(draft.html);
@@ -474,25 +502,83 @@ export function createSupabaseBackend(): MailBackend {
       catch { return { ok: false, error: response.ok || response.status >= 500 ? 'send:unconfirmed' : 'send:failed' }; }
       acceptedMessageId = string(payload.mail_message_id) || undefined;
       const result = { messageId: acceptedMessageId, queued: Boolean(payload.scheduled_at) };
-      if (payload.delivery_unconfirmed || payload.warning) return { ...result, ok: false, error: 'send:unconfirmed' };
+      if (payload.delivery_unconfirmed) return { ...result, ok: false, error: 'send:unconfirmed' };
       if (!response.ok || payload.error || payload.ok !== true) {
         return { ...result, ok: false, error: response.status === 401 ? 'auth:required'
           : response.status === 403 ? 'permission:denied' : 'send:failed' };
       }
-      // The Edge Function already created the thread, message and archived attachments.
-      try {
-        if (draft.id) await checked(supabase.from(TABLE.messages).delete().eq('id', draft.id).eq('folder', 'drafts'));
-        await rememberContacts(draft.to);
-      } catch {
-        notify();
-        return { ...result, ok: false, error: 'send:unconfirmed' };
+      // The provider accepted the mail. From here on, delivery is reported as ok and
+      // housekeeping failures only as a warning (never as a reason to resend).
+      // `warning`: accepted, but the Edge Function could not move it to Sent.
+      let warning: string | undefined = payload.warning ? 'send:sent-status' : undefined;
+      const housekeeping: Promise<unknown>[] = [];
+      if (draft.id) housekeeping.push(checked(supabase.from(TABLE.messages).delete().eq('id', draft.id).eq('folder', 'drafts')));
+      housekeeping.push(rememberContacts(draft.to));
+      const threadId = string(payload.thread_id);
+      if (context.reply && !string(context.reply.thread_id) && threadId) {
+        // A threadless parent joins the reply's new thread, so both are shown together.
+        housekeeping.push(checked(supabase.from(TABLE.messages).update({ thread_id: threadId })
+          .eq('id', string(context.reply.id)).is('thread_id', null)));
       }
+      const outcomes = await Promise.allSettled(housekeeping);
+      if (!warning && outcomes.some(outcome => outcome.status === 'rejected')) warning = 'send:cleanup';
       notify();
-      return { ...result, ok: true, queued: Boolean(payload.scheduled_at || draft.scheduledAt) };
+      return { ...result, ok: true, queued: Boolean(payload.scheduled_at || draft.scheduledAt),
+        ...(warning ? { warning } : {}) };
     } catch (error) {
       return { ok: false, messageId: acceptedMessageId,
         error: requested ? 'send:unconfirmed' : errorFor(error, 'send:failed').message };
     }
+  }
+
+  /**
+   * Like the send path (send-mail inserts a thread row when there is none): a reply draft whose
+   * parent has no thread gets a new thread row, and the parent joins it, so both share one thread.
+   */
+  async function threadForParent(parent: Row, subject: string): Promise<string> {
+    const threadId = crypto.randomUUID();
+    await checked(supabase.from(TABLE.threads).insert({ id: threadId, subject: subject || '',
+      last_message_at: new Date().toISOString(), message_count: 1 }));
+    const attached = await readRows(supabase.from(TABLE.messages).update({ thread_id: threadId })
+      .eq('id', string(parent.id)).is('thread_id', null).select('id'));
+    if (attached.length) return threadId;
+    // The parent got a thread in the meantime (e.g. a concurrent send): use that one.
+    const current = await readRow(supabase.from(TABLE.messages).select('thread_id').eq('id', string(parent.id)).maybeSingle());
+    const existing = string(current?.thread_id);
+    if (!existing) throw new Error('not-found');
+    return existing;
+  }
+
+  /** POSTs to the ai-mail Edge Function; every failure becomes an `ai:*` or `auth:required` code. */
+  async function callAi(body: Row): Promise<Row> {
+    if (offline()) throw new Error('ai:unavailable');
+    let auth: Awaited<ReturnType<typeof requireSession>>;
+    try { auth = await requireSession(); }
+    catch (error) {
+      // No session means sign in again; any other session lookup or network failure is "unavailable".
+      throw new Error(error instanceof Error && error.message === 'auth:required' ? 'auth:required' : 'ai:unavailable');
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+    let response: Response;
+    let payload: Row = {};
+    try {
+      response = await fetch(CONFIG.aiFunctionUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json',
+          Authorization: `Bearer ${auth.session.access_token}`, apikey: CONFIG.supabasePublishableKey },
+        body: JSON.stringify(body), signal: controller.signal,
+      });
+      try { payload = row(JSON.parse(await response.text())); } catch { payload = {}; }
+    } catch {
+      throw new Error('ai:unavailable');
+    } finally { clearTimeout(timer); }
+    if (response.ok && payload.ok === true) return payload;
+    const code = string(payload.error);
+    if (response.status === 401 || code === 'auth:required') throw new Error('auth:required');
+    if (/^ai:(invalid|unavailable|limit|blocked|failed)$/.test(code)) throw new Error(code);
+    const status = response.status;
+    throw new Error(status === 400 || status === 413 ? 'ai:invalid' : status === 429 ? 'ai:limit'
+      : status === 422 ? 'ai:blocked' : status === 502 || status === 503 || status === 504 ? 'ai:unavailable' : 'ai:failed');
   }
 
   const backend: MailBackend = {
@@ -556,16 +642,47 @@ export function createSupabaseBackend(): MailBackend {
       const now = new Date().toISOString();
       const tokens = searchTokens(q.search);
       const limit = q.limit !== undefined && Number.isFinite(q.limit) ? Math.max(1, Math.min(PAGE_SIZE, Math.floor(q.limit))) : 50;
-      let query = selectMessages(searchProjection(tokens, q.labelId)).in('account_id', accountIds);
-      query = inFolder(query, q.folder, now);
-      if (q.labelId) query = query.eq('view_label.label_id', q.labelId);
-      query = beforeCursor(applySearch(query, tokens, now), q.before);
-      const messageRows = await readRows(query.order('created_at', { ascending: false })
-        .order('id', { ascending: false }).limit(limit));
+      const page = (cursor: string | undefined, size: number) => {
+        let query = selectMessages(searchProjection(tokens, q.labelId)).in('account_id', accountIds);
+        query = inFolder(query, q.folder, now);
+        if (q.labelId) query = query.eq('view_label.label_id', q.labelId);
+        query = beforeCursor(applySearch(query, tokens, now), cursor);
+        return readRows(query.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(size));
+      };
+      const recipientTerms = tokens.filter(token => token.key === 'to').map(token => token.value.toLowerCase());
+      let messageRows: Row[];
+      let nextBefore: string | undefined;
+      if (!recipientTerms.length) {
+        messageRows = await page(q.before, limit);
+        const last = messageRows.at(-1);
+        nextBefore = last && messageRows.length === limit ? cursorOf(last) : undefined;
+      } else {
+        // Scan newest first and filter recipients here; the cursor follows the last scanned row.
+        messageRows = [];
+        let cursor = q.before;
+        nextBefore = undefined;
+        scan: for (let scanned = 0; ; ) {
+          if (scanned >= RECIPIENT_SCAN_MAX || (scanned >= RECIPIENT_SCAN_LIMIT && messageRows.length)) {
+            nextBefore = cursor;
+            break;
+          }
+          const batch = await page(cursor, RECIPIENT_SCAN_BATCH);
+          scanned += batch.length;
+          for (let index = 0; index < batch.length; index++) {
+            if (!matchesRecipients(batch[index], recipientTerms)) continue;
+            messageRows.push(batch[index]);
+            if (messageRows.length === limit) {
+              const more = index < batch.length - 1 || batch.length === RECIPIENT_SCAN_BATCH;
+              nextBefore = more ? cursorOf(batch[index]) : undefined;
+              break scan;
+            }
+          }
+          if (batch.length < RECIPIENT_SCAN_BATCH) break;
+          cursor = cursorOf(batch[batch.length - 1]);
+        }
+      }
       const messages = await hydrate(messageRows, mailboxes);
-      const last = messageRows.at(-1);
-      return { threads: threadsFromMessages(messages),
-        nextBefore: last && messageRows.length === limit ? `${string(last.created_at)}|${string(last.id)}` : undefined };
+      return { threads: threadsFromMessages(messages), nextBefore };
     },
     async getThread(threadId) {
       const auth = await requireSession();
@@ -613,14 +730,25 @@ export function createSupabaseBackend(): MailBackend {
       for (let offset = 0; offset < ids.length; offset += 100) {
         const chunk = ids.slice(offset, offset + 100);
         const files = await readAll((first, last) => supabase.from(TABLE.attachments)
-          .select('id,storage_path').in('message_id', chunk).order('id').range(first, last));
-        const paths = files.map(file => string(file.storage_path)).filter(Boolean);
-        for (let first = 0; first < paths.length; first += PAGE_SIZE) {
-          await checked(supabase.storage.from(ATTACHMENT_BUCKET).remove(paths.slice(first, first + PAGE_SIZE)));
-        }
+          .select('id,message_id,storage_path').in('message_id', chunk).order('id').range(first, last));
+        // Rows first: a failed DB delete must not leave messages whose files are gone.
         const deleted = await readRows(supabase.from(TABLE.messages).delete().in('id', chunk)
           .in('folder', ['trash', 'spam']).select('id'));
-        if (deleted.length !== chunk.length) throw new Error('not-found');
+        // Remove files only for the messages that were actually deleted, even when some were not.
+        const deletedIds = new Set(deleted.map(message => string(message.id)));
+        const paths = files.filter(file => deletedIds.has(string(file.message_id)))
+          .map(file => string(file.storage_path)).filter(Boolean);
+        for (let first = 0; first < paths.length; first += PAGE_SIZE) {
+          try { await checked(supabase.storage.from(ATTACHMENT_BUCKET).remove(paths.slice(first, first + PAGE_SIZE))); }
+          catch (error) {
+            // Orphaned files are harmless; log the code only (no paths or content).
+            console.warn('Attachment files could not be removed:', errorFor(error).message);
+          }
+        }
+        if (deleted.length !== chunk.length) {
+          if (offset > 0 || deleted.length) notify();
+          throw new Error('not-found');
+        }
       }
       notify();
     },
@@ -651,6 +779,33 @@ export function createSupabaseBackend(): MailBackend {
       notify();
       return labelFromRow(label);
     },
+    async updateLabel(id, patch) {
+      await requireSession();
+      const value: Row = {};
+      if (patch.name !== undefined) {
+        if (!patch.name.trim()) throw new Error('invalid:label-name');
+        value.name = patch.name.trim();
+      }
+      if (patch.color !== undefined) value.color = patch.color;
+      const label = required(await readRow(Object.keys(value).length
+        ? supabase.from(TABLE.labels).update(value).eq('id', id).select('*').maybeSingle()
+        : supabase.from(TABLE.labels).select('*').eq('id', id).maybeSingle()));
+      notify();
+      return labelFromRow(label);
+    },
+    async aiGenerate(req) {
+      const payload = await callAi({ action: 'generate', ...validateGenerate(req) });
+      const { subject, text } = payload;
+      if (typeof subject !== 'string' || typeof text !== 'string') throw new Error('ai:failed');
+      return { subject, text };
+    },
+    async aiTranslate(req) {
+      const payload = await callAi({ action: 'translate', ...validateTranslate(req) });
+      const { text } = payload;
+      if (typeof text !== 'string') throw new Error('ai:failed');
+      const detected = string(payload.detectedLanguage);
+      return { text, ...(detected ? { detectedLanguage: detected } : {}) };
+    },
     async deleteLabel(id) {
       await requireSession();
       const deleted = await readRows(supabase.from(TABLE.labels).delete().eq('id', id).select('id'));
@@ -660,10 +815,13 @@ export function createSupabaseBackend(): MailBackend {
     async saveDraft(draft) {
       const auth = await requireSession();
       const mailboxes = await mailboxesFor(auth.user.userId);
-      const mailbox = mailboxes.find(m => m.id === draft.mailboxId) ?? mailboxes.find(m => m.isPrimary);
+      // Never save into a different mailbox than the one chosen.
+      const mailbox = mailboxes.find(m => m.id === draft.mailboxId);
       if (!mailbox) throw new Error('permission:denied');
       const context = await draftContext(draft);
-      const value = draftToRow(draft, mailbox, string(context.reply?.thread_id) || string(context.existing?.thread_id) || null);
+      let threadId = string(context.reply?.thread_id) || string(context.existing?.thread_id) || null;
+      if (context.reply && !threadId) threadId = await threadForParent(context.reply, draft.subject);
+      const value = draftToRow(draft, mailbox, threadId);
       const saved = required(await readRow(draft.id
         ? supabase.from(TABLE.messages).update(value).eq('id', draft.id).eq('folder', 'drafts').select('id').single()
         : supabase.from(TABLE.messages).insert(value).select('id').single()));
@@ -708,8 +866,9 @@ export function createSupabaseBackend(): MailBackend {
       const previous = await readRow(supabase.from(TABLE.settings).select('*').eq('user_id', auth.user.userId).maybeSingle());
       await checked(supabase.from(TABLE.settings).upsert({ ...settingsToRow(settings, previous ?? {}), user_id: auth.user.userId },
         { onConflict: 'user_id' }).select('*').single());
+      // The remote save succeeded; a blocked or full localStorage only loses the local preferences cache.
       try { window.localStorage.setItem(localSettingsKey(auth.user.userId), JSON.stringify(settingsToLocal(settings))); }
-      catch (error) { throw errorFor(error); }
+      catch { /* Ignored on purpose. */ }
       notify();
     },
     async listSignatures() {

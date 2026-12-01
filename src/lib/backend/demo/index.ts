@@ -1,4 +1,9 @@
 import type {
+  AiDraft,
+  AiGenerateRequest,
+  AiTone,
+  AiTranslateRequest,
+  AiTranslation,
   AttachmentMeta,
   Contact,
   DemoUser,
@@ -25,6 +30,7 @@ import {
   createAttachmentUrl,
   revokeAttachmentUrl,
 } from './attachments.ts';
+import { validateGenerate, validateTranslate } from '../ai-validate.ts';
 import { matchesSearch, parseSearch } from './search.ts';
 import { createSeedState } from './seed.ts';
 import {
@@ -42,6 +48,8 @@ import {
 } from './store.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Scheduled sends must be at least this far ahead (same as the live backend). */
+const MIN_SCHEDULE_LEAD_MS = 60_000;
 
 const ALLOWED_MOVE_FOLDERS = new Set<Message['folder']>([
   'inbox',
@@ -240,6 +248,45 @@ function deliverToLocalMailboxes(
   }
 }
 
+const AI_TONE_TEXT: Record<AiTone, { en: string; de: string }> = {
+  neutral: { en: 'Here is a short summary of the request', de: 'Hier eine kurze Zusammenfassung des Anliegens' },
+  formal: { en: 'Please allow us to address the following matter', de: 'Gestatten Sie uns, auf folgendes Anliegen einzugehen' },
+  friendly: { en: 'Thanks so much for getting in touch', de: 'Vielen Dank, dass du dich meldest' },
+  concise: { en: 'In brief', de: 'Kurz gesagt' },
+};
+
+/** Deterministic demo draft: greeting, 1–3 paragraphs that restate the prompt, sign-off. */
+function demoDraft(req: AiGenerateRequest): AiDraft {
+  const de = req.language === 'de';
+  const prompt = req.prompt.replace(/\s+/g, ' ').trim();
+  const subject = req.reply
+    ? `Re: ${req.reply.subject.replace(/^\s*((re|aw|antw)\s*:\s*)+/i, '').trim()}`
+    : (prompt.charAt(0).toUpperCase() + prompt.slice(1)).slice(0, 60);
+  const greeting =
+    req.tone === 'formal'
+      ? de ? 'Sehr geehrte Damen und Herren,' : 'Dear Sir or Madam,'
+      : req.tone === 'friendly'
+        ? de ? 'Hallo,' : 'Hi,'
+        : de ? 'Guten Tag,' : 'Hello,';
+  const signOff =
+    req.tone === 'formal'
+      ? de ? 'Mit freundlichen Grüßen' : 'Yours sincerely'
+      : req.tone === 'friendly'
+        ? de ? 'Viele Grüße' : 'Best wishes'
+        : de ? 'Beste Grüße' : 'Kind regards';
+  const lead = AI_TONE_TEXT[req.tone][de ? 'de' : 'en'];
+  const paragraphs = [
+    `${lead}: ${prompt}`,
+    de
+      ? 'Wir kümmern uns darum und melden uns mit allen Details.'
+      : 'We will take care of it and get back to you with all the details.',
+    de
+      ? 'Falls du noch Fragen hast, antworte einfach auf diese E-Mail.'
+      : 'If you have any questions, simply reply to this email.',
+  ].slice(0, req.length === 'short' ? 1 : req.length === 'medium' ? 2 : 3);
+  return { subject, text: [greeting, ...paragraphs, signOff].join('\n\n') };
+}
+
 export function createDemoBackend(storage?: Storage): MailBackend {
   const store = resolveStorage(storage);
   const skipLatency = storage !== undefined;
@@ -264,8 +311,17 @@ export function createDemoBackend(storage?: Storage): MailBackend {
 
   function notify(): void {
     for (const listener of Array.from(listeners)) {
-      listener();
+      try {
+        listener();
+      } catch {
+        /* One consumer must not break the other subscriptions. */
+      }
     }
+  }
+
+  async function aiDelay(ms: number): Promise<void> {
+    if (skipLatency) return;
+    await new Promise<void>((resolve) => setTimeout(resolve, ms));
   }
 
   function processDueTimers(state: DemoState): boolean {
@@ -377,10 +433,19 @@ export function createDemoBackend(storage?: Storage): MailBackend {
     }
   }
 
+  // One folder policy for lists and counts, matching the live backend:
+  // `all` excludes spam, trash, drafts and scheduled; `starred` excludes trash and spam.
   function messageMatchesFolder(m: Message, folder: Folder): boolean {
-    if (folder === 'starred') return m.isStarred;
+    if (folder === 'starred') {
+      return m.isStarred && m.folder !== 'trash' && m.folder !== 'spam';
+    }
     if (folder === 'all') {
-      return m.folder !== 'spam' && m.folder !== 'trash' && m.folder !== 'drafts';
+      return (
+        m.folder !== 'spam' &&
+        m.folder !== 'trash' &&
+        m.folder !== 'drafts' &&
+        m.folder !== 'scheduled'
+      );
     }
     return m.folder === folder;
   }
@@ -612,42 +677,34 @@ export function createDemoBackend(storage?: Storage): MailBackend {
         });
       }
 
-      const pinned = summaries.filter((t) => t.isPinned).sort(compareThreadsDesc);
-      const unpinned = summaries
-        .filter((t) => !t.isPinned)
-        .sort(compareThreadsDesc);
+      // One ordering (pinned first, then newest first) paginated as a whole,
+      // so pinned threads beyond the first page are returned too.
+      const ordered = [
+        ...summaries.filter((t) => t.isPinned).sort(compareThreadsDesc),
+        ...summaries.filter((t) => !t.isPinned).sort(compareThreadsDesc),
+      ];
 
-      const limit = q.limit ?? 50;
-      let page: ThreadSummary[];
-      let hasMore: boolean;
-      let cursorSource: ThreadSummary | undefined;
-
-      if (!q.before) {
-        const unpinnedLimit = Math.max(0, limit - pinned.length);
-        const unpinnedPage = unpinned.slice(0, unpinnedLimit);
-        page = [...pinned.slice(0, limit), ...unpinnedPage];
-        hasMore = unpinned.length > unpinnedLimit;
-        cursorSource = unpinnedPage[unpinnedPage.length - 1];
-      } else {
-        const sepIdx = q.before.indexOf('|');
-        const beforeIso = sepIdx >= 0 ? q.before.slice(0, sepIdx) : q.before;
-        const beforeId = sepIdx >= 0 ? q.before.slice(sepIdx + 1) : '';
-        const filtered = unpinned.filter((t) => {
-          if (t.lastMessageAt !== beforeIso) {
-            return t.lastMessageAt < beforeIso;
-          }
-          return sepIdx >= 0 ? t.id < beforeId : false;
+      const limit = Math.max(1, q.limit ?? 50);
+      let remaining = ordered;
+      if (q.before) {
+        // Cursor: `P|<iso>|<id>` (pinned) or `U|<iso>|<id>`; a bare `<iso>|<id>` is unpinned.
+        const parts = q.before.split('|');
+        const tagged = parts[0] === 'P' || parts[0] === 'U';
+        const cursorPinned = tagged && parts[0] === 'P';
+        const cursorIso = (tagged ? parts[1] : parts[0]) ?? '';
+        const cursorId = (tagged ? parts.slice(2) : parts.slice(1)).join('|');
+        remaining = ordered.filter((t) => {
+          if (t.isPinned !== cursorPinned) return cursorPinned;
+          if (t.lastMessageAt !== cursorIso) return t.lastMessageAt < cursorIso;
+          return t.id < cursorId;
         });
-        page = filtered.slice(0, limit);
-        hasMore = filtered.length > limit;
-        cursorSource = page[page.length - 1];
       }
-
-      const nextBefore = hasMore
-        ? cursorSource
-          ? `${cursorSource.lastMessageAt}|${cursorSource.id}`
-          : '~|'
-        : undefined;
+      const page = remaining.slice(0, limit);
+      const last = page[page.length - 1];
+      const nextBefore =
+        remaining.length > limit && last
+          ? `${last.isPinned ? 'P' : 'U'}|${last.lastMessageAt}|${last.id}`
+          : undefined;
 
       return { threads: page, nextBefore };
     },
@@ -817,20 +874,14 @@ export function createDemoBackend(storage?: Storage): MailBackend {
         all: 0,
       };
 
+      // Unread messages per folder, with the same folder predicate as listThreads.
+      const folders = Object.keys(result) as Folder[];
       for (const m of msgs) {
-        if (m.folder === 'drafts') {
-          result.drafts = (result.drafts ?? 0) + 1;
-        } else if (m.folder === 'scheduled') {
-          result.scheduled = (result.scheduled ?? 0) + 1;
-        } else if (!m.isRead) {
-          result[m.folder] = (result[m.folder] ?? 0) + 1;
-        }
-
-        if (m.isStarred && !m.isRead) {
-          result.starred = (result.starred ?? 0) + 1;
-        }
-        if (m.folder !== 'spam' && m.folder !== 'trash' && !m.isRead) {
-          result.all = (result.all ?? 0) + 1;
+        if (m.isRead) continue;
+        for (const folder of folders) {
+          if (messageMatchesFolder(m, folder)) {
+            result[folder] = (result[folder] ?? 0) + 1;
+          }
         }
       }
 
@@ -876,6 +927,47 @@ export function createDemoBackend(storage?: Storage): MailBackend {
         saveState(store, state);
         notify();
       });
+    },
+
+    async updateLabel(
+      id: string,
+      patch: { name?: string; color?: string }
+    ): Promise<Label> {
+      await maybeDelay();
+      return mutate(async () => {
+        const state = await ensureStateUnlocked();
+        requireUser(state);
+        const label = state.labels.find((l) => l.id === id);
+        if (!label) throw new Error('not-found');
+        if (patch.name !== undefined) {
+          const name = patch.name.trim();
+          if (!name) throw new Error('invalid:label-name');
+          label.name = name;
+        }
+        if (patch.color !== undefined) label.color = patch.color;
+        saveState(store, state);
+        notify();
+        return { ...label };
+      });
+    },
+
+    async aiGenerate(req: AiGenerateRequest): Promise<AiDraft> {
+      const valid = validateGenerate(req);
+      await aiDelay(400);
+      const state = await ensureState();
+      requireUser(state);
+      return demoDraft(valid);
+    },
+
+    async aiTranslate(req: AiTranslateRequest): Promise<AiTranslation> {
+      const valid = validateTranslate(req);
+      await aiDelay(300);
+      const state = await ensureState();
+      requireUser(state);
+      return {
+        text: `[${valid.targetLanguage}] ${valid.text}`,
+        detectedLanguage: /[äöüß]/i.test(valid.text) ? 'de' : 'en',
+      };
     },
 
     async saveDraft(d: Draft): Promise<{ id: string }> {
@@ -1017,8 +1109,15 @@ export function createDemoBackend(storage?: Storage): MailBackend {
 
         const nowMs = Date.now();
         const nowIso = new Date(nowMs).toISOString();
-        const isScheduled =
-          Boolean(d.scheduledAt) && Date.parse(d.scheduledAt!) > nowMs;
+        // An invalid or past send time must never silently send now. Same minimum lead time as live.
+        if (
+          d.scheduledAt !== undefined &&
+          d.scheduledAt !== '' &&
+          !(Date.parse(d.scheduledAt) >= nowMs + MIN_SCHEDULE_LEAD_MS)
+        ) {
+          throw new Error('invalid:schedule');
+        }
+        const isScheduled = Boolean(d.scheduledAt);
 
         let threadId = generateId();
         if (d.inReplyToMessageId) {

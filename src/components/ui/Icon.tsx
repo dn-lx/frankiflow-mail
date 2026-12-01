@@ -233,6 +233,22 @@ const paths = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  sparkle: (
+    <>
+      <path d="M10 3 11.9 8.1 17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z" />
+      <path d="M18.5 14.5v5M16 17h5" />
+      <path d="M18 3v3M16.5 4.5h3" />
+    </>
+  ),
+  translate: (
+    <>
+      <path d="M3 5h8M7 3v2" />
+      <path d="M9.5 5c-.7 3.5-3 6.5-6.5 8" />
+      <path d="M5 8c1 2 2.8 3.6 5 4.5" />
+      <path d="m12 21 4.5-10 4.5 10" />
+      <path d="M13.5 17.5h6" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;

@@ -22,7 +22,20 @@ export interface ThreadQuery { mailboxId?: string; folder: Folder; labelId?: str
 export interface MessagePatch { isRead?: boolean; isStarred?: boolean; isPinned?: boolean; priority?: Priority; folder?: Message['folder']; snoozedUntil?: string | null; labelIdsAdd?: string[]; labelIdsRemove?: string[] }
 export interface OutgoingAttachment { filename: string; contentType: string; size: number; data: Blob }
 export interface Draft { id?: string; mailboxId: string; to: string[]; cc: string[]; bcc: string[]; subject: string; html: string; text: string; inReplyToMessageId?: string; attachments: (OutgoingAttachment | AttachmentMeta)[]; scheduledAt?: string }
-export interface SendResult { ok: boolean; messageId?: string; error?: string; queued?: boolean }
+/** `ok` reports delivery; `warning` (an error code) reports failed housekeeping after a confirmed delivery. */
+export interface SendResult { ok: boolean; messageId?: string; error?: string; queued?: boolean; warning?: string }
+export type AiTone = 'neutral' | 'formal' | 'friendly' | 'concise';
+export type AiLength = 'short' | 'medium' | 'long';
+export interface AiGenerateRequest {
+  prompt: string;                 // 1..2000 chars, trimmed
+  tone: AiTone; length: AiLength;
+  language: string;               // ISO 639-1 code of the output, e.g. 'en', 'de'
+  reply?: { subject: string; text: string };  // thread context; text cut to 8000 chars by the caller
+  currentDraft?: string;          // plain text of the current body, cut to 8000 chars
+}
+export interface AiDraft { subject: string; text: string }   // plain text; the UI turns it into HTML
+export interface AiTranslateRequest { text: string; targetLanguage: string } // text 1..20000 chars
+export interface AiTranslation { text: string; detectedLanguage?: string }
 export interface UserSession { userId: string; email: string; role: 'admin' | 'member'; mode: 'demo' | 'live' }
 export interface Settings { theme: 'system' | 'light' | 'dark'; density: 'comfortable' | 'compact'; readingPane: 'right' | 'bottom' | 'off'; conversationView: boolean; loadRemoteImages: 'ask' | 'always'; undoSendSeconds: 0 | 5 | 10; language: 'de' | 'en' }
 export interface Signature { id: string; mailboxId: string; html: string; isDefault: boolean }
@@ -47,6 +60,7 @@ export interface MailBackend {
   counts(mailboxId?: string): Promise<Partial<Record<Folder, number>>>; // unread per folder
   // labels
   listLabels(): Promise<Label[]>; createLabel(name: string, color: string): Promise<Label>; deleteLabel(id: string): Promise<void>;
+  updateLabel(id: string, patch: { name?: string; color?: string }): Promise<Label>;
   // compose
   saveDraft(d: Draft): Promise<{ id: string }>; deleteDraft(id: string): Promise<void>;
   send(d: Draft): Promise<SendResult>;
@@ -56,6 +70,9 @@ export interface MailBackend {
   getSettings(): Promise<Settings>; saveSettings(s: Settings): Promise<void>;
   listSignatures(): Promise<Signature[]>; saveSignature(s: Signature): Promise<void>;
   listTemplates(): Promise<Template[]>; saveTemplate(t: Template): Promise<Template>; deleteTemplate(id: string): Promise<void>;
+  // AI writing and translation (errors: ai:invalid|unavailable|limit|blocked|failed, auth:required)
+  aiGenerate(req: AiGenerateRequest): Promise<AiDraft>;
+  aiTranslate(req: AiTranslateRequest): Promise<AiTranslation>;
   // demo only (live implementation throws 'not available in live mode')
   listDemoUsers(): Promise<DemoUser[]>; createDemoUser(u: DemoUser & { password: string }): Promise<void>; resetDemo(): Promise<void>;
 }
