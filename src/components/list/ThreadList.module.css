@@ -9,6 +9,25 @@
   background: var(--color-surface);
   /* The header adapts to the list column's width, not the viewport's. */
   container-type: inline-size;
+  /* Shared row geometry (header checkbox lines up with the row avatars). */
+  --row-x: var(--list-row-pad-x);
+  --row-gap: var(--list-row-gap);
+  --avatar-col: var(--list-avatar-size);
+  --check-col: 36px;
+}
+
+@media (pointer: coarse) {
+  .list {
+    --avatar-col: 44px;
+    --check-col: 44px;
+  }
+}
+
+@media (max-width: 420px) {
+  .list {
+    --row-x: var(--space-3);
+    --row-gap: var(--space-2);
+  }
 }
 
 .header {
@@ -18,8 +37,10 @@
   flex: none;
   min-width: 0;
   min-height: 52px;
-  padding: var(--space-2) var(--row-pad-x);
-  padding-left: calc(var(--row-pad-x) - 4px);
+  /* Right edge matches the rows (refresh sits over the star column). */
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--row-x);
+  /* Centre the select-all checkbox over the avatar column. */
+  padding-left: calc(var(--row-x) + (var(--avatar-col) - var(--check-col)) / 2);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
 }
@@ -40,8 +61,8 @@
 .headerCheck {
   flex: none;
   justify-content: center;
-  width: 36px;
-  min-height: 36px;
+  width: var(--check-col);
+  min-height: var(--check-col);
 }
 
 .headerCheck input[type="checkbox"] {
@@ -82,11 +103,6 @@
 }
 
 @media (pointer: coarse) {
-  .headerCheck {
-    width: 44px;
-    min-height: 44px;
-  }
-
   /* 44px effective target; the icon stays small. */
   .filterButton {
     width: 44px;
@@ -110,6 +126,7 @@
   min-width: 0;
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -117,8 +134,9 @@
 
 .subtitle {
   min-width: 0;
-  margin: 0;
+  margin: 2px 0 0;
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
   color: var(--color-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -184,15 +202,23 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Empty and error states sit in the optical centre of the pane, not glued to the header. */
+.scroller > :not(.rows, .skeletons, .trashNotice) {
+  margin-block: auto;
 }
 
 .trashNotice {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-1) var(--space-2);
-  padding: var(--space-2) var(--row-pad-x);
+  padding: var(--space-2) var(--row-x);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-2);
   color: var(--color-text-secondary);
@@ -224,6 +250,7 @@
 }
 
 .rows {
+  flex: none;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -239,16 +266,29 @@
 .row {
   position: relative;
   display: grid;
-  grid-template-columns: var(--list-avatar-size, 40px) minmax(0, 1fr) auto;
-  column-gap: var(--space-3);
+  grid-template-columns: var(--avatar-col) minmax(0, 1fr) auto;
+  column-gap: var(--row-gap);
   align-items: start;
   min-height: var(--row-height);
-  padding: var(--row-pad-y) var(--space-2) var(--row-pad-y) var(--row-pad-x);
+  padding: var(--list-row-pad-y) var(--space-2) var(--list-row-pad-y) var(--row-x);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
-  transition: background-color var(--duration-fast) var(--ease);
+  /* Hover action bar geometry: 3 or 4 small icon buttons, 2px gaps, 2px padding, 1px border. */
+  --hover-n: 4;
+  --bar-h: calc(var(--control-height-sm) + 6px);
+  --bar-w: calc(var(--hover-n) * var(--control-height-sm) + (var(--hover-n) - 1) * 2px + 6px);
+  --bar-reserve: calc(var(--bar-w) + var(--space-2));
 }
 
+.hover3 {
+  --hover-n: 3;
+}
+
+.hover4 {
+  --hover-n: 4;
+}
+
+/* State order: hover < open < checked < hover on open/checked < pressed. */
 @media (hover: hover) {
   .row:hover {
     background: var(--color-surface-hover);
@@ -256,27 +296,36 @@
 }
 
 /* The open thread: tint plus the left accent bar (only this row has the bar). */
-.open,
-.row.open:hover {
+.row.open {
   background: var(--color-surface-selected);
   box-shadow: inset 3px 0 0 var(--color-accent);
 }
 
-/* Checked rows all share one tint, hovered or not, open or not. */
-.selected,
-.row.selected:hover,
-.row.selected.open {
+/* Checked rows all share one tint, open or not. */
+.row.selected {
   background: var(--color-accent-subtle);
 }
 
-/* Avatar with selection checkbox on top */
+@media (hover: hover) {
+  .row.open:hover,
+  .row.selected:hover {
+    background: var(--color-accent-subtle-hover);
+  }
+}
+
+/* Pressed (pointer down on the row link): the same tint the row takes once it opens. */
+.row:has(> .link:active) {
+  background: var(--color-accent-subtle);
+}
+
+/* Avatar; the selection checkbox replaces it on hover, focus and while selecting. */
 .select {
   position: relative;
   z-index: 1;
   display: grid;
   place-items: center;
-  width: var(--list-avatar-size, 40px);
-  height: var(--list-avatar-size, 40px);
+  width: var(--avatar-col);
+  height: var(--avatar-col);
 }
 
 .avatar {
@@ -288,7 +337,6 @@
   inset: 0;
   justify-content: center;
   border-radius: 50%;
-  background: var(--color-surface);
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease);
 }
@@ -299,27 +347,27 @@
   opacity: 1;
 }
 
+.select:focus-within .avatar,
+.selected .avatar,
+.selectionMode .avatar {
+  opacity: 0;
+}
+
 @media (hover: hover) {
   .row:hover .check {
     opacity: 1;
   }
-}
 
-.selected .check,
-.selectionMode .check {
-  background: transparent;
-}
-
-.selected .avatar,
-.selectionMode .avatar {
-  opacity: 0;
+  .row:hover .avatar {
+    opacity: 0;
+  }
 }
 
 /* Main link, stretched over the whole row */
 .link {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--list-row-line-gap);
   min-width: 0;
   color: var(--color-text);
   text-decoration: none;
@@ -348,8 +396,15 @@
 .line2 {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
   min-width: 0;
+}
+
+.line1 {
+  gap: var(--space-2);
+}
+
+.line2 {
+  gap: var(--space-1);
 }
 
 .dot {
@@ -360,19 +415,29 @@
   background: var(--color-accent);
 }
 
+/* Read rows: sender in body text, subject one step quieter, preview muted. */
 .sender {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-text-secondary);
+  color: var(--color-text);
 }
 
+/* Message counter: small outlined pill, readable on every row tint. */
 .count {
   flex: none;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
+  min-width: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+  color: var(--color-text-secondary);
 }
 
 .draft {
@@ -382,10 +447,13 @@
   color: var(--color-danger);
 }
 
+/* Date column: right-aligned, fixed-width digits so times line up row to row. */
 .time {
   flex: none;
   margin-left: auto;
+  padding-left: var(--space-1);
   font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
   white-space: nowrap;
 }
@@ -395,6 +463,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--color-text-secondary);
 }
 
 .priority {
@@ -419,6 +488,7 @@
 
 .clip {
   flex: none;
+  margin-left: var(--space-1);
   color: var(--color-text-muted);
 }
 
@@ -479,6 +549,7 @@
 }
 
 .chip {
+  flex: 0 1 auto;
   max-width: 12em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -491,19 +562,23 @@
   font-weight: var(--font-weight-bold);
 }
 
+.unread .preview {
+  color: var(--color-text-secondary);
+}
+
 .unread .time {
   color: var(--color-accent-text);
   font-weight: var(--font-weight-medium);
 }
 
-/* Right column: star (and the touch menu on touch devices) */
+/* Right column: star (and the touch menu on touch devices), centred on the row. */
 .side {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-top: 22px;
+  align-self: center;
 }
 
 /* Open menus (snooze, row menu) must paint above the following rows. */
@@ -522,15 +597,21 @@
   background: transparent;
 }
 
-/* Hover actions (pointer devices) */
+/*
+ * Hover actions (pointer devices). The bar lives in the link's grid area and floats over the
+ * end of the subject / preview lines, so the sender, message count and date stay fully
+ * visible; those long lines give up the bar's width and end with an ellipsis instead.
+ */
 .hoverActions {
+  --line1-h: calc(var(--font-size-base) * var(--list-line-height));
   position: absolute;
   z-index: 2;
-  /* Over the time in the top-right corner (like most mail apps): clear of the star
-     (right edge, row middle) and of the subject/preview the user clicks to open. */
-  top: var(--space-1);
-  right: calc(var(--space-2) + 36px);
-  display: none;
+  grid-column: 2;
+  grid-row: 1;
+  /* Centred on the lines below line 1, never higher than line 1's bottom edge. */
+  top: max(var(--line1-h), calc((100% + var(--line1-h) - var(--bar-h)) / 2));
+  right: 0;
+  display: flex;
   align-items: center;
   gap: 2px;
   padding: 2px;
@@ -538,33 +619,34 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
+  /* Hidden like display:none (not focusable, not in the a11y tree), but able to fade in. */
+  visibility: hidden;
+  opacity: 0;
 }
 
 /*
  * Only the row under the pointer shows its bar (never a merely focused row as well).
  * It stays while its snooze menu / dialog is open or the keyboard is inside it.
+ * Fades in; disappears at once so it never lingers over reflowing text.
  */
 @media (hover: hover) and (pointer: fine) {
-  .row:hover .hoverActions,
+  .row:hover .hoverActions {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity var(--duration-fast) var(--ease);
+  }
+
   .hoverActions:has([aria-expanded="true"], dialog[open], :focus-visible) {
-    display: flex;
+    visibility: visible;
+    opacity: 1;
   }
 
-  /* Hide the timestamp while quick actions are visible (Gmail style) so the sender keeps its width. */
-  .row:not(.selectionMode):hover .time,
-  .row:not(.selectionMode):has(.hoverActions [aria-expanded="true"], .hoverActions dialog[open], .hoverActions :focus-visible) .time {
-    display: none;
+  .row:not(.selectionMode):hover :is(.line2, .previewLine, .meta) {
+    padding-right: var(--bar-reserve);
   }
 
-  /* Reserve the bar's width so the sender ends with an ellipsis only if it still does not fit. */
-  .row.hover3:not(.selectionMode):hover .line1,
-  .row.hover3:not(.selectionMode):has(.hoverActions [aria-expanded="true"], .hoverActions dialog[open], .hoverActions :focus-visible) .line1 {
-    padding-right: calc(3 * var(--control-height-sm) + 4 * 2px + 8px);
-  }
-
-  .row.hover4:not(.selectionMode):hover .line1,
-  .row.hover4:not(.selectionMode):has(.hoverActions [aria-expanded="true"], .hoverActions dialog[open], .hoverActions :focus-visible) .line1 {
-    padding-right: calc(4 * var(--control-height-sm) + 5 * 2px + 8px);
+  .row:has(.hoverActions :is([aria-expanded="true"], dialog[open], :focus-visible)) :is(.line2, .previewLine, .meta) {
+    padding-right: var(--bar-reserve);
   }
 }
 
@@ -581,8 +663,8 @@
   .side {
     flex-direction: row;
     align-items: center;
+    align-self: start;
     gap: 0;
-    padding-top: 0;
     margin: -6px -4px 0 0;
   }
 
@@ -598,12 +680,11 @@
 /* Compact density: 28px avatar, tighter padding, single-gap 2-line rows. */
 :global([data-density="compact"]) .row {
   min-height: 0;
-  padding-top: 4px;
-  padding-bottom: 4px;
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
 }
 
 :global([data-density="compact"]) .link {
-  gap: 0;
   line-height: var(--list-line-height);
 }
 
@@ -611,38 +692,41 @@
   display: none;
 }
 
-:global([data-density="compact"]) .side {
-  padding-top: 12px;
+/* Two short lines leave no free band: the bar sits centred and replaces the date (Gmail style). */
+:global([data-density="compact"]) .hoverActions {
+  top: calc((100% - var(--bar-h)) / 2);
 }
 
-@media (hover: none), (pointer: coarse) {
-  :global([data-density="compact"]) .side {
-    padding-top: 0;
-  }
-}
-
-@media (pointer: coarse) {
-  .select {
-    width: 44px;
-    height: 44px;
+@media (hover: hover) and (pointer: fine) {
+  :global([data-density="compact"]) .row:not(.selectionMode):hover .time,
+  :global([data-density="compact"]) .row:has(.hoverActions :is([aria-expanded="true"], dialog[open], :focus-visible)) .time {
+    display: none;
   }
 
-  .row {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
+  :global([data-density="compact"]) .row:not(.selectionMode):hover .line1,
+  :global([data-density="compact"]) .row:has(.hoverActions :is([aria-expanded="true"], dialog[open], :focus-visible)) .line1 {
+    padding-right: var(--bar-reserve);
   }
 }
 
 /* Loading */
 .skeletons {
+  flex: none;
   padding: 0;
 }
 
 .skeletonRow {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--row-gap);
   min-height: var(--row-height);
-  padding: var(--row-pad-y) var(--row-pad-x);
+  padding: var(--list-row-pad-y) var(--row-x);
   border-bottom: 1px solid var(--color-border);
+}
+
+/* Skeleton avatar centred in the avatar column, like the real rows. */
+.skeletonRow > :first-child {
+  flex: none;
+  margin-inline: calc((var(--avatar-col) - var(--avatar-size-md)) / 2);
 }
 
 .skeletonText {
@@ -697,13 +781,6 @@
   }
 }
 
-@media (max-width: 420px) {
-  .row {
-    column-gap: var(--space-2);
-    padding-left: var(--space-3);
-  }
-}
-
 @media (forced-colors: active) {
   .selected,
   .open {
@@ -713,5 +790,9 @@
 
   .dot {
     background: CanvasText;
+  }
+
+  .count {
+    border: 1px solid CanvasText;
   }
 }
