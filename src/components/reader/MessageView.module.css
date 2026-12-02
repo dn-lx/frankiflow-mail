@@ -2,6 +2,7 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
 }
 
 /* Focus lands on the card after expanding a single message (no collapse toggle). */
@@ -9,19 +10,21 @@
   outline: none;
 }
 
+/* Full-bleed backgrounds inside the card follow its rounded corners. */
 .collapsedRow {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
   min-height: 52px;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--row-pad-y) var(--row-pad-x);
+  border-radius: calc(var(--radius) - 1px);
   text-align: left;
-  transition: background var(--duration-fast) var(--ease);
+  transition: background-color var(--duration-fast) var(--ease);
 }
 
-.collapsedRow:hover {
-  background: var(--color-surface-hover);
+.collapsedRow:active {
+  background: var(--color-accent-subtle);
 }
 
 .collapsedSender {
@@ -54,6 +57,7 @@
   flex: 0 0 auto;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -61,10 +65,26 @@
   flex: 0 0 auto;
   color: var(--color-text-muted);
   display: inline-flex;
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .collapsedRow:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .collapsedRow:hover .collapsedChevron {
+    color: var(--color-text);
+    transform: translateY(1px);
+  }
+
+  .collapsedRow:active {
+    background: var(--color-accent-subtle);
+  }
 }
 
 .header {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--row-pad-y) var(--row-pad-x);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -85,7 +105,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .headerFirstRow {
@@ -100,20 +120,18 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  align-content: center;
   column-gap: var(--space-2);
   row-gap: 2px;
   flex: 1 1 auto;
   min-width: 0;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   text-align: left;
   cursor: pointer;
-  line-height: 1.35;
-}
-
-.senderCollapseButton:hover .senderName {
-  color: var(--color-accent-text);
+  line-height: var(--line-height-tight);
 }
 
 .senderLine {
@@ -124,7 +142,7 @@
   row-gap: 2px;
   flex: 1 1 auto;
   min-width: 0;
-  line-height: 1.35;
+  line-height: var(--line-height-tight);
 }
 
 .senderName {
@@ -134,6 +152,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color var(--duration-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .senderCollapseButton:hover .senderName {
+    color: var(--color-accent-text);
+  }
 }
 
 .senderAddress {
@@ -150,11 +175,14 @@
   align-items: center;
   gap: var(--space-2);
   flex: 0 0 auto;
+  /* Optically centre the date and actions on the sender line. */
+  margin-top: calc(-1 * var(--space-1));
 }
 
 .dateBlock {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -165,28 +193,60 @@
 .headerActions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-1);
   flex: 0 0 auto;
 }
 
 .recipientLine {
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .recipientToggle {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  max-width: 100%;
+  min-height: 24px;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   border-radius: var(--radius-sm);
-  padding: 2px 4px;
-  margin-left: -4px;
+  padding: 0 var(--space-1);
+  margin-left: calc(-1 * var(--space-1));
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
 }
 
-.recipientToggle:hover {
-  background: var(--color-surface-hover);
+.recipientToggle > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipientToggle svg {
+  flex: 0 0 auto;
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+.recipientToggle:active {
+  background: var(--color-accent-subtle);
+}
+
+@media (hover: hover) {
+  .recipientToggle:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+
+  .recipientToggle:active {
+    background: var(--color-accent-subtle);
+  }
+}
+
+.recipientToggle[aria-expanded="true"] {
   color: var(--color-text);
 }
 
@@ -198,7 +258,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--row-pad-x);
   background: var(--color-surface-2);
   border-bottom: 1px solid var(--color-border);
   font-size: var(--font-size-sm);
@@ -206,16 +266,21 @@
 
 .detailRow {
   display: flex;
-  gap: var(--space-2);
+  column-gap: var(--space-3);
+  row-gap: 0;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .detailLabel {
   color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
   min-width: 56px;
 }
 
 .detailValue {
+  flex: 1 1 200px;
+  min-width: 0;
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
@@ -224,7 +289,7 @@
 .privacyBar {
   display: flex;
   align-items: center;
-  padding: 6px var(--space-4);
+  padding: var(--space-2) var(--row-pad-x);
   background: var(--color-warning-subtle);
   border-bottom: 1px solid var(--color-border);
   font-size: var(--font-size-sm);
@@ -235,9 +300,14 @@
   align-items: center;
   flex-wrap: wrap;
   column-gap: var(--space-2);
-  row-gap: 4px;
+  row-gap: var(--space-1);
   color: var(--color-text);
   min-width: 0;
+}
+
+.privacyInline > svg {
+  flex: 0 0 auto;
+  color: var(--color-warning);
 }
 
 .privacyLabel {
@@ -249,40 +319,41 @@
   user-select: none;
 }
 
-.privacyLink {
-  padding: 2px 4px;
+.privacyLink,
+.privacyLinkMuted {
+  padding: 2px var(--space-1);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-accent-text);
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
 }
 
-.privacyLink:hover {
-  color: var(--color-accent-hover);
-  background: var(--color-surface-hover);
+.privacyLink {
+  color: var(--color-accent-text);
+  font-weight: var(--font-weight-bold);
 }
 
 .privacyLinkMuted {
-  padding: 2px 4px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
   color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
 }
 
-.privacyLinkMuted:hover {
-  color: var(--color-text);
-  background: var(--color-surface-hover);
+@media (hover: hover) {
+  .privacyLink:hover {
+    color: var(--color-accent-hover);
+    background: var(--color-surface-hover);
+  }
+
+  .privacyLinkMuted:hover {
+    color: var(--color-text);
+    background: var(--color-surface-hover);
+  }
 }
 
 .privacyBadge {
@@ -292,7 +363,7 @@
 .privacyCollapsedLine {
   display: flex;
   align-items: center;
-  padding: 4px var(--space-4);
+  padding: var(--space-1) var(--row-pad-x);
   background: var(--color-surface-2);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-muted);
@@ -307,18 +378,40 @@
   gap: var(--space-2);
 }
 
+/*
+ * Light inline row under the sender, not a separate slab: no fill, no divider.
+ * Indented by the avatar width so the ghost button's icon lines up with the sender name.
+ */
 .translateBar {
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-surface-2);
-  border-bottom: 1px solid var(--color-border);
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  margin-left: var(--avatar-size-md);
+  margin-bottom: calc(-1 * var(--space-1));
+}
+
+.translateBar > :global(button) {
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .translateBar > :global(button:hover:not(:disabled)) {
+    color: var(--color-text);
+  }
 }
 
 .translation {
-  margin: var(--space-3);
-  padding: var(--space-3);
+  margin: var(--space-3) var(--row-pad-x) 0;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
+  /* Accent edge marks the block as a machine translation. */
+  box-shadow: inset 3px 0 0 var(--color-accent);
   overflow-wrap: anywhere;
+}
+
+.translationHeader {
+  justify-content: space-between;
+  row-gap: var(--space-1);
 }
 
 .translationNote {
@@ -328,12 +421,20 @@
 }
 
 .translationError {
-  padding: var(--space-2) var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--row-pad-x);
   background: var(--color-danger-subtle);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
 }
 
 .body {
-  padding: var(--space-4);
+  padding: var(--space-4) var(--row-pad-x) var(--space-5);
   min-width: 0;
 }
 
@@ -348,9 +449,13 @@
 }
 
 .attachments {
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  padding: var(--space-3) var(--row-pad-x) var(--space-4);
   border-top: 1px solid var(--color-border);
   background: var(--color-surface-2);
+}
+
+.attachments:last-child {
+  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
 }
 
 .attachmentsHeading {
@@ -363,6 +468,10 @@
   margin-bottom: var(--space-2);
 }
 
+.attachmentsHeading + :global(button) {
+  margin: 0 0 var(--space-2) calc(-1 * var(--space-2));
+}
+
 .attachmentList {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
@@ -372,12 +481,19 @@
 .attachmentCard {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-3);
+  padding: var(--space-2);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   min-width: 0;
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .attachmentCard:hover {
+    border-color: var(--color-border-strong);
+  }
 }
 
 .attachmentPreview {
@@ -408,6 +524,8 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  line-height: var(--line-height-tight);
+  gap: 2px;
 }
 
 .attachmentName {
@@ -422,6 +540,7 @@
 .attachmentSize {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .attachmentActions {
@@ -435,6 +554,15 @@
   display: none;
 }
 
+/* Compact density: tighter collapsed rows, still a comfortable target. */
+:global(:root[data-density="compact"]) .collapsedRow {
+  min-height: 44px;
+}
+
+:global(:root[data-density="compact"]) .body {
+  padding: var(--space-3) var(--row-pad-x) var(--space-4);
+}
+
 @media (max-width: 900px) {
   .dateBlock {
     display: none;
@@ -444,7 +572,7 @@
     display: block;
     color: var(--color-text-muted);
     font-size: var(--font-size-xs);
-    line-height: 1.35;
+    line-height: var(--line-height-tight);
     overflow-wrap: anywhere;
   }
 }
@@ -475,8 +603,21 @@
     display: none;
   }
 
+  .recipientDetails,
+  .privacyBar,
+  .privacyCollapsedLine,
+  .translationError {
+    padding-left: var(--space-3);
+    padding-right: var(--space-3);
+  }
+
   .privacyBar {
-    padding: var(--space-2) var(--space-3);
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+
+  .translateBar {
+    margin-bottom: calc(-1 * var(--space-2));
   }
 
   .translateBar :global(button),
@@ -491,6 +632,11 @@
     min-height: 36px;
     display: inline-flex;
     align-items: center;
+  }
+
+  .translation {
+    margin: var(--space-3) var(--space-3) 0;
+    padding: var(--space-3);
   }
 
   .body {
@@ -508,9 +654,10 @@
   .phoneMessageFooterActions {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
+    gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
     border-top: 1px solid var(--color-border);
+    border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
     background: var(--color-surface-2);
   }
 
@@ -521,7 +668,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: var(--space-1);
     padding: var(--space-1) var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
@@ -529,9 +676,55 @@
     color: var(--color-text);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
+    transition:
+      background-color var(--duration-fast) var(--ease),
+      border-color var(--duration-fast) var(--ease);
   }
 
-  .phoneMessageActionBtn:hover {
-    background: var(--color-surface-hover);
+  .phoneMessageActionBtn > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Reply is the main action: accent edge and text, the others stay neutral. */
+  .phoneMessageActionBtn:first-child {
+    border-color: var(--color-accent);
+    color: var(--color-accent-text);
+  }
+
+  .phoneMessageActionBtn:active {
+    background: var(--color-accent-subtle);
+  }
+
+  @media (hover: hover) {
+    .phoneMessageActionBtn:hover {
+      background: var(--color-surface-hover);
+    }
+
+    .phoneMessageActionBtn:active {
+      background: var(--color-accent-subtle);
+    }
+  }
+}
+
+/* Touch: every control in the message reaches 44 px. */
+@media (pointer: coarse) {
+  .senderCollapseButton,
+  .recipientToggle,
+  .privacyLink,
+  .privacyLinkMuted {
+    min-height: 44px;
+  }
+
+  .privacyLink,
+  .privacyLinkMuted {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .translateBar > :global(button) {
+    min-height: 44px;
   }
 }
