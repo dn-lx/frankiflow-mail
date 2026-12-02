@@ -215,6 +215,26 @@ export const SETTINGS_STRINGS = {
     de: 'Formatierung entfernen',
     en: 'Clear formatting',
   },
+  'settings.editor.fontSize': {
+    de: 'Schriftgröße',
+    en: 'Font size',
+  },
+  'settings.editor.sizeSmall': {
+    de: 'Klein',
+    en: 'Small',
+  },
+  'settings.editor.sizeNormal': {
+    de: 'Normal',
+    en: 'Normal',
+  },
+  'settings.editor.sizeLarge': {
+    de: 'Groß',
+    en: 'Large',
+  },
+  'settings.editor.sizeXLarge': {
+    de: 'Sehr groß',
+    en: 'Extra large',
+  },
   'settings.editor.link': {
     de: 'Link einfügen',
     en: 'Insert link',

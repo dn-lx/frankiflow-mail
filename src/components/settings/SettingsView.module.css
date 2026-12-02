@@ -258,7 +258,22 @@
   min-height: 30px;
 }
 
+.toolbarSelect {
+  height: 30px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
 @media (pointer: coarse), (max-width: 820px) {
+  .toolbarSelect {
+    height: 44px;
+  }
+
   .editorToolbar button.toolbarBtn {
     width: 44px;
     height: 44px;

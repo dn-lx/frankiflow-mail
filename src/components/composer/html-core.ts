@@ -6,6 +6,7 @@
 import type DOMPurify from 'dompurify';
 import type { Message } from '../../lib/backend/types.ts';
 import { formatAddress } from '../../lib/mail/addresses.ts';
+import { filterStyle } from '../../lib/mail/safe-style.ts';
 
 export type Purifier = Pick<ReturnType<typeof DOMPurify>, 'sanitize'>;
 
@@ -20,6 +21,8 @@ const ALLOWED_TAGS = [
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'img',
 ];
 const BASE_ATTR = ['href', 'src', 'alt', 'title', 'colspan', 'rowspan', 'width', 'height'];
+/** Own text and signatures may carry a filtered `style` (font size, colour); quoted mail may not. */
+const STYLE_ATTR = ['style'];
 const MARKER_ATTR = ['data-ff-signature', 'data-ff-quote', 'data-ff-quote-header'];
 
 const DATA_IMAGE = /^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i;
@@ -34,6 +37,8 @@ export interface CleanOptions {
   keepMarkers?: boolean;
   /** Allow https images (own content, signatures). Quoted mail only keeps inline data images. */
   allowRemoteImages?: boolean;
+  /** Keep a filtered `style` attribute (font size, colour, simple text styling). */
+  allowStyle?: boolean;
 }
 
 export interface QuoteLabels {
@@ -119,7 +124,11 @@ export function createHtmlKit(env: HtmlEnv | null): HtmlKit {
     const sanitized = String(
       env.purify.sanitize(html, {
         ALLOWED_TAGS,
-        ALLOWED_ATTR: options.keepMarkers ? [...BASE_ATTR, ...MARKER_ATTR] : BASE_ATTR,
+        ALLOWED_ATTR: [
+          ...BASE_ATTR,
+          ...(options.keepMarkers ? MARKER_ATTR : []),
+          ...(options.allowStyle ? STYLE_ATTR : []),
+        ],
         ALLOW_DATA_ATTR: false,
         ALLOW_ARIA_ATTR: false,
         KEEP_CONTENT: true,
@@ -139,6 +148,11 @@ export function createHtmlKit(env: HtmlEnv | null): HtmlKit {
       for (const attr of ['width', 'height']) {
         if (!/^\d{1,4}$/.test((img.getAttribute(attr) ?? '').trim())) img.removeAttribute(attr);
       }
+    });
+    doc.body.querySelectorAll('[style]').forEach((el) => {
+      const safe = filterStyle(el.getAttribute('style') ?? '');
+      if (safe) el.setAttribute('style', safe);
+      else el.removeAttribute('style');
     });
     doc.body.querySelectorAll('a').forEach((a) => {
       const href = (a.getAttribute('href') ?? '').trim();
@@ -214,7 +228,7 @@ export function createHtmlKit(env: HtmlEnv | null): HtmlKit {
   };
 
   const signatureInner = (signatureHtml: string | undefined): string => {
-    const clean = signatureHtml ? cleanHtml(signatureHtml, { allowRemoteImages: true }) : '';
+    const clean = signatureHtml ? cleanHtml(signatureHtml, { allowRemoteImages: true, allowStyle: true }) : '';
     if (!clean.trim()) return '';
     return `<p>--&nbsp;</p>${clean}`;
   };
@@ -250,7 +264,7 @@ export function createHtmlKit(env: HtmlEnv | null): HtmlKit {
 
   return {
     cleanHtml,
-    cleanComposeHtml: (html) => cleanHtml(html, { keepMarkers: true, allowRemoteImages: true }),
+    cleanComposeHtml: (html) => cleanHtml(html, { keepMarkers: true, allowRemoteImages: true, allowStyle: true }),
     cleanPastedHtml: (html) => cleanHtml(html, { keepMarkers: false, allowRemoteImages: true }),
     textToHtml,
     htmlToText,

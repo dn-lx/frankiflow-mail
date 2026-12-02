@@ -18,9 +18,9 @@ export interface SnapshotDeps {
   formatDate: (iso: string) => string;
 }
 
+/** The signature inserted into new messages: only the mailbox's default one (the settings switch turns it off). */
 export function pickSignature(signatures: Signature[], mailboxId: string): Signature | undefined {
-  const own = signatures.filter((s) => s.mailboxId === mailboxId);
-  return own.find((s) => s.isDefault) ?? own[0];
+  return signatures.find((s) => s.mailboxId === mailboxId && s.isDefault);
 }
 
 export function sendableMailboxes(mailboxes: Mailbox[]): Mailbox[] {

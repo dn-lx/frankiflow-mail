@@ -46,7 +46,7 @@ describe('sanitizeEditorHtml', () => {
     assert.equal(out.includes('data:image/png;base64,iVBORw0KGgo='), true);
     assert.equal(out.includes('40px'), false);
     assert.equal(out.includes('onerror'), false);
-    assert.equal(out.includes('style'), false);
+    assert.equal(out.includes('color: red'), true);
   });
 
   it('removes images with unsafe sources', () => {

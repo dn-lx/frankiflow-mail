@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify';
+import { filterStyle } from '../../lib/mail/safe-style.ts';
 
 export interface PurifyLike {
   sanitize(dirty: string, config?: Record<string, unknown>): string;
@@ -27,7 +28,7 @@ const ALLOWED_TAGS = [
   'img',
 ];
 
-const ALLOWED_ATTR = ['href', 'target', 'rel', 'src', 'alt', 'width', 'height'];
+const ALLOWED_ATTR = ['href', 'target', 'rel', 'src', 'alt', 'width', 'height', 'style'];
 
 export const SAFE_LINK_RE = /^(https?:\/\/|mailto:)[^\s]+$/i;
 /** Logos and icons in a signature: https images or small inline images, nothing else. */
@@ -48,6 +49,12 @@ export function sanitizeEditorHtml(rawHtml: string, purify?: PurifyLike): string
   }
 
   const afterAttributes = (node: Element) => {
+    const style = node.getAttribute('style');
+    if (style !== null) {
+      const safe = filterStyle(style);
+      if (safe) node.setAttribute('style', safe);
+      else node.removeAttribute('style');
+    }
     if (node.tagName === 'IMG') {
       if (!SAFE_IMAGE_RE.test((node.getAttribute('src') ?? '').trim())) {
         node.remove();

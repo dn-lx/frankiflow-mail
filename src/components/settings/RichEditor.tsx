@@ -125,6 +125,23 @@ export function RichEditor({
     emitChange();
   };
 
+  /** Sets the size of the selected text (or of what is typed next) as inline CSS. */
+  const applyFontSize = (size: string) => {
+    const el = editorRef.current;
+    if (!el || disabled || !size) return;
+    el.focus();
+    restoreSelection();
+    try {
+      document.execCommand('styleWithCSS', false, 'true');
+      document.execCommand('fontSize', false, size);
+      document.execCommand('styleWithCSS', false, 'false');
+    } catch {
+      /* not supported */
+    }
+    saveSelection();
+    emitChange();
+  };
+
   const keepSelection = (e: ReactMouseEvent) => {
     e.preventDefault();
     saveSelection();
@@ -197,6 +214,23 @@ export function RichEditor({
               onClick={() => applyFormat(tool.cmd)}
             />
           ))}
+          <select
+            className={styles.toolbarSelect}
+            aria-label={t('settings.editor.fontSize')}
+            title={t('settings.editor.fontSize')}
+            value=""
+            disabled={disabled}
+            onMouseDown={saveSelection}
+            onChange={(e) => applyFontSize(e.target.value)}
+          >
+            <option value="" disabled>
+              {t('settings.editor.fontSize')}
+            </option>
+            <option value="2">{t('settings.editor.sizeSmall')}</option>
+            <option value="3">{t('settings.editor.sizeNormal')}</option>
+            <option value="4">{t('settings.editor.sizeLarge')}</option>
+            <option value="5">{t('settings.editor.sizeXLarge')}</option>
+          </select>
           <IconButton
             icon="link"
             label={t('settings.editor.link')}

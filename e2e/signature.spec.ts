@@ -1,4 +1,4 @@
-import { expect, signInDemo, test, toasts } from './fixtures';
+import { composerBody, expect, openComposer, signInDemo, test, toasts } from './fixtures';
 
 test('Signatur: Text und Logo bleiben nach Speichern, Wechsel und Neuladen erhalten', async ({ page }) => {
   await signInDemo(page);
@@ -39,4 +39,46 @@ test('Signatur: Text und Logo bleiben nach Speichern, Wechsel und Neuladen erhal
   const reloaded = page.getByRole('textbox', { name: 'Signaturtext' });
   await expect(reloaded).toContainText('Persist1 Persist2');
   await expect(reloaded.locator('img[alt="Logo"]')).toHaveAttribute('width', '96');
+});
+
+test('Signatur: Schriftgröße lässt sich ändern und bleibt gespeichert', async ({ page }) => {
+  await signInDemo(page);
+  await page.goto('/settings/');
+  const editor = page.getByRole('textbox', { name: 'Signaturtext' });
+  await expect(editor).toBeVisible();
+
+  await editor.click();
+  await page.keyboard.press('Control+A');
+  await page.getByLabel('Schriftgröße').selectOption('5');
+  await expect(editor.locator('[style*="font-size"]').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Signatur speichern' }).click();
+  await expect(toasts(page).getByText('Signatur gespeichert.').first()).toBeVisible();
+
+  await page.reload();
+  const reloaded = page.getByRole('textbox', { name: 'Signaturtext' });
+  await expect(reloaded.locator('[style*="font-size"]').first()).toBeVisible();
+
+  await page.goto('/mail/');
+  const composer = await openComposer(page);
+  await expect(composerBody(composer).locator('[data-ff-signature] [style*="font-size"]').first()).toBeAttached();
+});
+
+test('Signatur: ohne Standard-Schalter wird sie nicht in neue Nachrichten eingefügt', async ({ page }) => {
+  await signInDemo(page);
+  await page.goto('/mail/');
+  const withSig = await openComposer(page);
+  await expect(composerBody(withSig).locator('[data-ff-signature]')).toContainText('Grüßen');
+  await page.keyboard.press('Escape');
+
+  await page.goto('/settings/');
+  const mailbox = await page.getByLabel('Postfach auswählen').inputValue();
+  expect(mailbox).not.toBe('');
+  await page.getByRole('switch', { name: /Standard-Signatur/ }).click();
+  await page.getByRole('button', { name: 'Signatur speichern' }).click();
+  await expect(toasts(page).getByText('Signatur gespeichert.').first()).toBeVisible();
+
+  await page.goto('/mail/');
+  const without = await openComposer(page);
+  await expect(composerBody(without)).toBeVisible();
+  await expect(composerBody(without).locator('[data-ff-signature]')).toContainText(/^$/);
 });
