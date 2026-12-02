@@ -24,11 +24,15 @@ const ALLOWED_TAGS = [
   'blockquote',
   'span',
   'div',
+  'img',
 ];
 
-const ALLOWED_ATTR = ['href', 'target', 'rel'];
+const ALLOWED_ATTR = ['href', 'target', 'rel', 'src', 'alt', 'width', 'height'];
 
 export const SAFE_LINK_RE = /^(https?:\/\/|mailto:)[^\s]+$/i;
+/** Logos and icons in a signature: https images or small inline images, nothing else. */
+const SAFE_IMAGE_RE = /^(https:\/\/[^\s]+|data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=\s]+)$/i;
+const IMAGE_SIZE_RE = /^\d{1,4}$/;
 
 /**
  * Sanitizes signature or template HTML with DOMPurify and ensures safe links.
@@ -44,6 +48,15 @@ export function sanitizeEditorHtml(rawHtml: string, purify?: PurifyLike): string
   }
 
   const afterAttributes = (node: Element) => {
+    if (node.tagName === 'IMG') {
+      if (!SAFE_IMAGE_RE.test((node.getAttribute('src') ?? '').trim())) {
+        node.remove();
+        return;
+      }
+      for (const attr of ['width', 'height']) {
+        if (!IMAGE_SIZE_RE.test((node.getAttribute(attr) ?? '').trim())) node.removeAttribute(attr);
+      }
+    }
     if (node.tagName === 'A') {
       const href = (node.getAttribute('href') ?? '').trim();
       if (!SAFE_LINK_RE.test(href)) {

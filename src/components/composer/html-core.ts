@@ -19,7 +19,7 @@ const ALLOWED_TAGS = [
   'ul', 'ol', 'li', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'pre', 'code', 'hr',
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'img',
 ];
-const BASE_ATTR = ['href', 'src', 'alt', 'title', 'colspan', 'rowspan'];
+const BASE_ATTR = ['href', 'src', 'alt', 'title', 'colspan', 'rowspan', 'width', 'height'];
 const MARKER_ATTR = ['data-ff-signature', 'data-ff-quote', 'data-ff-quote-header'];
 
 const DATA_IMAGE = /^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i;
@@ -131,7 +131,14 @@ export function createHtmlKit(env: HtmlEnv | null): HtmlKit {
     doc.body.querySelectorAll('img').forEach((img) => {
       const src = (img.getAttribute('src') ?? '').trim();
       const ok = DATA_IMAGE.test(src) || (options.allowRemoteImages && HTTPS_IMAGE.test(src));
-      if (!ok) img.remove();
+      if (!ok) {
+        img.remove();
+        return;
+      }
+      // Keep a logo's size (a signature image has no CSS), but only plain pixel numbers.
+      for (const attr of ['width', 'height']) {
+        if (!/^\d{1,4}$/.test((img.getAttribute(attr) ?? '').trim())) img.removeAttribute(attr);
+      }
     });
     doc.body.querySelectorAll('a').forEach((a) => {
       const href = (a.getAttribute('href') ?? '').trim();

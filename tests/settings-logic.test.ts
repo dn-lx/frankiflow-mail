@@ -33,6 +33,29 @@ describe('sanitizeEditorHtml', () => {
     assert.equal(out.includes('<p>Hi</p>'), true);
   });
 
+  it('keeps a signature logo (https or inline image) with plain pixel sizes', () => {
+    const purify = createPurify();
+    const out = sanitizeEditorHtml(
+      '<img src="https://example.com/logo.png" alt="Logo" width="96" height="96" style="color:red" onerror="x()">' +
+        '<img src="data:image/png;base64,iVBORw0KGgo=" width="40px">',
+      purify,
+    );
+    assert.equal(out.includes('src="https://example.com/logo.png"'), true);
+    assert.equal(out.includes('width="96"'), true);
+    assert.equal(out.includes('height="96"'), true);
+    assert.equal(out.includes('data:image/png;base64,iVBORw0KGgo='), true);
+    assert.equal(out.includes('40px'), false);
+    assert.equal(out.includes('onerror'), false);
+    assert.equal(out.includes('style'), false);
+  });
+
+  it('removes images with unsafe sources', () => {
+    const purify = createPurify();
+    for (const src of ['http://example.com/a.png', 'javascript:alert(1)', 'data:image/svg+xml;base64,PHN2Zz4=', '//example.com/a.png']) {
+      assert.equal(sanitizeEditorHtml(`<p>x</p><img src="${src}">`, purify).includes('<img'), false, src);
+    }
+  });
+
   it('strips javascript: and leading-space JAVASCRIPT: links and target/rel on unsafe links', () => {
     const purify = createPurify();
     const out1 = sanitizeEditorHtml(
