@@ -728,3 +728,9 @@
     min-height: 44px;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .collapsedRow:hover .collapsedChevron {
+    transform: none;
+  }
+}

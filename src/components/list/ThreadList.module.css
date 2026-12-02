@@ -610,7 +610,8 @@
   grid-row: 1;
   /* Centred on the lines below line 1, never higher than line 1's bottom edge. */
   top: max(var(--line1-h), calc((100% + var(--line1-h) - var(--bar-h)) / 2));
-  right: 0;
+  /* Clear of the star column (row padding + star button + gap). */
+  right: calc(var(--space-2) + var(--control-height-sm) + var(--space-1));
   display: flex;
   align-items: center;
   gap: 2px;
