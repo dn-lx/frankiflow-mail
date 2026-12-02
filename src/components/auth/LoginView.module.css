@@ -4,16 +4,18 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: var(--space-4);
+  padding: var(--space-7) var(--space-4);
   background: var(--color-bg);
 }
 
 .cardTop {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   margin-bottom: calc(-1 * var(--space-2));
 }
 
+/* Segmented DE | EN control. */
 .langSwitch {
   display: inline-flex;
   align-items: center;
@@ -31,7 +33,17 @@
   font-weight: var(--font-weight-medium);
   color: var(--color-text-secondary);
   background: transparent;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.langBtn + .langBtn {
+  border-left: 1px solid var(--color-border);
+}
+
+/* The group clips its corners, so the ring sits inside the button. */
+.langBtn:focus-visible {
+  outline-offset: -2px;
 }
 
 .langBtn:hover {
@@ -39,7 +51,8 @@
   color: var(--color-text);
 }
 
-.langBtnActive {
+.langBtnActive,
+.langBtnActive:hover {
   background: var(--color-accent-subtle);
   color: var(--color-accent-text);
   font-weight: var(--font-weight-bold);
@@ -47,15 +60,15 @@
 
 .card {
   width: 100%;
-  max-width: 440px;
+  max-width: 420px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-  padding: var(--space-6);
+  box-shadow: var(--shadow-md);
+  padding: var(--space-7);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 .header {
@@ -69,6 +82,7 @@
 .logo {
   width: 48px;
   height: 48px;
+  margin-bottom: var(--space-1);
   border-radius: var(--radius);
 }
 
@@ -81,11 +95,13 @@
 }
 
 .title {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-tight);
   color: var(--color-text);
 }
 
 .subtitle {
+  max-width: 34ch;
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
 }
@@ -135,6 +151,7 @@
 }
 
 .submitBtn {
+  min-height: calc(var(--control-height) + var(--space-1));
   margin-top: var(--space-1);
 }
 
@@ -172,10 +189,17 @@
   justify-content: center;
   min-height: 40px;
   padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-accent-text);
   text-decoration: underline;
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.demoLink:hover {
+  color: var(--color-accent-text);
+  background: var(--color-accent-subtle);
 }
 
 .liveLinkBtn {
@@ -184,7 +208,9 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   text-decoration: underline;
+  text-underline-offset: 2px;
   border-radius: var(--radius-sm);
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 
 .liveLinkBtn:hover {
@@ -199,21 +225,17 @@
   }
 
   .card {
-    padding: 20px;
-    gap: var(--space-3);
+    padding: var(--space-5);
+    gap: var(--space-4);
+    box-shadow: var(--shadow-sm);
   }
 
-  .cardTop {
-    margin-bottom: calc(-1 * var(--space-2));
+  .title {
+    font-size: var(--font-size-lg);
   }
 
   .header {
     gap: var(--space-1);
-  }
-
-  .logo {
-    width: 48px;
-    height: 48px;
   }
 
   .demoBanner {
@@ -243,10 +265,6 @@
 }
 
 /* Language could not be saved: small error under the switch. */
-.cardTop {
-  flex-wrap: wrap;
-}
-
 .langError {
   flex-basis: 100%;
   margin: var(--space-1) 0 0;

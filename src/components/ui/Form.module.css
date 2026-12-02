@@ -10,16 +10,20 @@
 .label {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
   color: var(--color-text);
 }
 
 .hint {
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
   color: var(--color-text-muted);
 }
 
 .error {
   font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
   color: var(--color-danger);
 }
 
@@ -43,24 +47,31 @@
   border-color: var(--color-text-secondary);
 }
 
+/*
+ * Text inputs show the ring on any focus (keyboard or pointer): accent border plus a
+ * 1-px inner ring, the same treatment as the search field. The transparent outline
+ * keeps a visible ring in forced-colors mode.
+ */
+.input:focus,
 .input:focus-visible {
-  outline: 2px solid var(--focus-ring-color);
+  outline: 2px solid transparent;
   outline-offset: 0;
   border-color: var(--focus-ring-color);
-}
-
-/* Text inputs show the ring on any focus (keyboard or pointer). */
-.input:focus {
-  outline: 2px solid var(--focus-ring-color);
-  outline-offset: 0;
+  box-shadow: 0 0 0 1px var(--focus-ring-color);
 }
 
 .input[aria-invalid="true"] {
   border-color: var(--color-danger);
 }
 
+.input[aria-invalid="true"]:focus {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 1px var(--color-danger);
+}
+
 .input:disabled {
   opacity: 0.6;
+  background: var(--color-surface-2);
   cursor: not-allowed;
 }
 
@@ -108,8 +119,15 @@
   outline-offset: 2px;
 }
 
+.checkbox:disabled,
+.checkbox:disabled + .checkLabel {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .checkLabel {
   min-width: 0;
+  line-height: var(--line-height-tight);
 }
 
 /* Switch */
@@ -140,12 +158,25 @@
   border-radius: var(--radius-pill);
   border: 1px solid var(--color-border-strong);
   background: var(--color-surface-2);
-  transition: background-color var(--duration-fast) var(--ease);
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease);
 }
 
 .switch[aria-checked="true"] {
   background: var(--color-accent-solid);
   border-color: var(--color-accent-solid);
+}
+
+@media (hover: hover) {
+  .switch:hover:not(:disabled) {
+    border-color: var(--color-text-secondary);
+  }
+
+  .switch[aria-checked="true"]:hover:not(:disabled) {
+    background: var(--color-accent-hover);
+    border-color: var(--color-accent-hover);
+  }
 }
 
 .switch:disabled {
@@ -160,12 +191,27 @@
   height: 18px;
   border-radius: 50%;
   background: var(--color-text-secondary);
-  transition: transform var(--duration-fast) var(--ease);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--duration-base) var(--ease);
 }
 
 .switch[aria-checked="true"] .thumb {
   transform: translateX(16px);
   background: var(--color-on-accent);
+}
+
+/* Touch: the 40 × 24 track gets an invisible 44 × 44 hit area; rows grow to match. */
+@media (pointer: coarse) {
+  .switch::after {
+    content: "";
+    position: absolute;
+    inset: -11px -3px;
+  }
+
+  .switchRow,
+  .check {
+    min-height: 44px;
+  }
 }
 
 @media (forced-colors: active) {

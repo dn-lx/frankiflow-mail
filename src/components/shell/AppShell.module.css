@@ -54,23 +54,27 @@
   width: min(300px, 86vw);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  border-right: 0;
   box-shadow: var(--shadow-lg);
   transform: translateX(-100%);
   visibility: hidden;
+  /* Leaving: quicker, accelerating out. */
   transition:
-    transform var(--duration-base) var(--ease),
+    transform var(--duration-base) ease-in,
     visibility 0s linear var(--duration-base);
 }
 
 .drawer .sidebar {
+  padding-top: calc(var(--space-4) + env(safe-area-inset-top));
   padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
 }
 
 .drawerOpen {
   transform: none;
   visibility: visible;
+  /* Entering: drawer duration, decelerating in. */
   transition:
-    transform var(--duration-base) var(--ease),
+    transform var(--duration-slow) var(--ease),
     visibility 0s;
 }
 
@@ -79,6 +83,13 @@
   inset: 0;
   z-index: calc(var(--z-overlay) - 1);
   background: var(--color-overlay);
+  animation: shellFadeIn var(--duration-slow) var(--ease);
+}
+
+@keyframes shellFadeIn {
+  from {
+    opacity: 0;
+  }
 }
 
 .sidebar {
@@ -97,8 +108,8 @@
 
 .compose {
   flex: 1;
-  min-height: 44px;
-  border-radius: var(--radius);
+  min-width: 0;
+  min-height: calc(var(--control-height) + var(--space-1));
 }
 
 .topBarDemo {
@@ -161,12 +172,21 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 36px;
+  min-height: var(--control-height);
   padding: 0 var(--space-3);
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
+  line-height: var(--line-height-tight);
   text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.navItem > svg {
+  flex: none;
+  color: var(--color-text-muted);
 }
 
 .navItem:hover {
@@ -174,15 +194,35 @@
   color: var(--color-text);
 }
 
+.navItem:hover > svg {
+  color: var(--color-text-secondary);
+}
+
+.navItem:active {
+  background: var(--color-surface-2);
+}
+
 .navItem:focus-visible {
   outline-offset: -2px;
 }
 
 .navCurrent,
-.navCurrent:hover {
+.navCurrent:hover,
+.navCurrent:active {
   background: var(--color-accent-subtle);
   color: var(--color-accent-text);
   font-weight: var(--font-weight-medium);
+}
+
+.navCurrent > svg,
+.navCurrent:hover > svg {
+  color: var(--color-accent-text);
+}
+
+@media (hover: hover) {
+  .navCurrent:hover {
+    background: var(--color-accent-subtle-hover);
+  }
 }
 
 .navText {
@@ -195,12 +235,17 @@
 
 .navCount {
   flex: none;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
   font-variant-numeric: tabular-nums;
 }
 
 .navUnread {
   color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+}
+
+.navUnread .navCount {
   font-weight: var(--font-weight-bold);
 }
 
@@ -214,12 +259,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: var(--control-height-sm);
   padding-left: var(--space-3);
 }
 
 .sectionTitle {
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
   color: var(--color-text-muted);
 }
 
@@ -252,6 +299,7 @@
 @media (hover: hover) and (pointer: fine) {
   .labelMenu {
     opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease);
   }
 
   .labelRow:hover .labelMenu,
@@ -290,9 +338,14 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 40px;
+  margin-top: var(--space-1);
   padding: 0 0 0 var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+}
+
+.account > svg {
+  flex: none;
 }
 
 .accountEmail {
@@ -323,12 +376,18 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-3);
   flex: none;
   padding: var(--space-2) var(--space-4);
   padding-top: calc(var(--space-2) + env(safe-area-inset-top));
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg);
+}
+
+/* Phones: a little less side padding so the search field keeps its width. */
+.shell[data-layout="phone"] .topBar {
+  padding-left: var(--space-3);
+  padding-right: var(--space-3);
 }
 
 .searchArea {
@@ -340,13 +399,14 @@
   max-width: 760px;
 }
 
+/* Search follows density: 40 px comfortable, 36 px compact, 44 px on touch. */
 .searchForm {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 40px;
+  min-height: calc(var(--control-height) + var(--space-1));
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
   transition: border-color var(--duration-fast) var(--ease);
 }
@@ -365,13 +425,18 @@
   left: var(--space-3);
   color: var(--color-text-muted);
   pointer-events: none;
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.searchForm:focus-within .searchIcon {
+  color: var(--color-accent-text);
 }
 
 .searchInput {
   flex: 1;
   width: 100%;
   min-width: 0;
-  min-height: 38px;
+  min-height: calc(var(--control-height) + 2px);
   padding: 0 var(--space-2) 0 40px;
   border: 0;
   background: transparent;
@@ -394,6 +459,13 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* Mouse and keyboard: no zoom to avoid, so the field uses the body size. */
+@media (pointer: fine) {
+  .searchInput {
+    font-size: var(--font-size-base);
+  }
 }
 
 .searchInput::-webkit-search-cancel-button {
@@ -437,14 +509,16 @@
   max-width: 100%;
   min-height: 28px;
   padding: 0 2px 0 var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-accent-subtle-hover);
   border-radius: var(--radius-pill);
   background: var(--color-accent-subtle);
   color: var(--color-text);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
 }
 
 .chipInvalid {
+  border-color: var(--color-border);
   background: var(--color-warning-subtle);
   color: var(--color-text);
 }
@@ -464,11 +538,18 @@
   height: 24px;
   border-radius: 50%;
   color: var(--color-text-secondary);
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
 }
 
 .chipRemove:hover {
-  background: var(--color-surface-hover);
+  background: var(--color-accent-subtle-hover);
   color: var(--color-text);
+}
+
+.chipRemove:focus-visible {
+  outline-offset: 0;
 }
 
 @media (pointer: coarse) {
@@ -496,19 +577,25 @@
   display: none;
 }
 
+/* Top-bar controls match the search field height. */
 .topCompose {
   flex: none;
-  min-height: 40px;
-  border-radius: var(--radius);
+  min-height: calc(var(--control-height) + var(--space-1));
 }
 
 .helpButton {
   flex: none;
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
+  width: calc(var(--control-height) + var(--space-1));
+  height: calc(var(--control-height) + var(--space-1));
+  min-height: 0;
   padding: 0;
   color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .helpButton:hover:not(:disabled) {
+    color: var(--color-text);
+  }
 }
 
 .shell[data-layout="phone"] .helpButton {
@@ -521,8 +608,14 @@
     display: none;
   }
 
-  .topCompose {
+  .topCompose,
+  .compose,
+  .searchForm {
     min-height: 44px;
+  }
+
+  .searchInput {
+    min-height: 42px;
   }
 }
 
@@ -606,23 +699,23 @@
   touch-action: none;
 }
 
+/* Resize handle: a 3-px accent bar that fades in over the list border. */
 .splitter::after {
   content: "";
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 4px;
-  width: 1px;
-  background: transparent;
-  transition: background-color var(--duration-fast) var(--ease), width var(--duration-fast) var(--ease);
+  left: 3px;
+  width: 3px;
+  background: var(--color-accent);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease);
 }
 
 .splitter:hover::after,
 .splitter:focus-visible::after,
 .dragging .splitter::after {
-  left: 3px;
-  width: 3px;
-  background: var(--color-accent);
+  opacity: 1;
 }
 
 .splitter:focus-visible {
@@ -651,10 +744,13 @@
   padding: var(--space-1);
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.bottomItem > span:last-child {
+/* The visible label is always the second child (an sr-only count may follow it). */
+.bottomItem > span:nth-child(2) {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -674,19 +770,33 @@
   font-weight: var(--font-weight-medium);
 }
 
+/* Icon sits in a pill: tinted when current, a short press shrink on tap. */
 .bottomIcon {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
+  width: 48px;
   height: 28px;
+  border-radius: var(--radius-pill);
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+
+.bottomItem[aria-current="page"] .bottomIcon {
+  background: var(--color-accent-subtle);
+}
+
+.bottomItem:active .bottomIcon,
+.bottomItem:active .bottomComposeIcon {
+  transform: scale(0.94);
 }
 
 .bottomBadge {
   position: absolute;
   top: -4px;
-  left: 25px;
+  left: 33px;
   min-width: 18px;
   padding: 0 4px;
   border-radius: var(--radius-pill);
@@ -701,11 +811,12 @@
 .bottomComposeIcon {
   display: inline-grid;
   place-items: center;
-  width: 40px;
+  width: 48px;
   height: 28px;
   border-radius: var(--radius-pill);
   background: var(--color-accent-solid);
   color: var(--color-on-accent);
+  transition: transform var(--duration-fast) var(--ease);
 }
 
 .bottomCompose {
