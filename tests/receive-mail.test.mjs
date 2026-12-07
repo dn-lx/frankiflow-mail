@@ -21,7 +21,21 @@ test('rejects unsigned and wrongly signed requests', async () => {
   assert.equal((await handler(post(signed))).status, 400);
 });
 
+test('saves the Message-ID of sent mail', async () => {
+  for (const type of ['email.sent', 'email.delivered']) {
+    const calls = [];
+    const handler = createReceiver({
+      query: async (text, params) => { calls.push(params); return []; },
+      saveFile: () => {},
+      Resend: class { webhooks = { verify: () => ({ type, data: { email_id: '1', message_id: '<a@b>' } }) }; },
+      env: () => 'set',
+    });
+    assert.equal((await handler(post(signed))).status, 200);
+    assert.deepEqual(calls, [['1', '<a@b>']]);
+  }
+});
+
 test('ignores other events', async () => {
-  const handler = receiver(() => 'set', () => ({ type: 'email.sent', data: { email_id: '1' } }));
+  const handler = receiver(() => 'set', () => ({ type: 'email.opened', data: { email_id: '1' } }));
   assert.equal((await handler(post(signed))).status, 200);
 });

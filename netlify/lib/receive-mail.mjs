@@ -142,6 +142,16 @@ export function createReceiver({ query, saveFile, Resend, env, fetch: download =
     return ok();
   }
 
+  // Replies are threaded by Message-ID, which is often not known yet when
+  // send-mail finishes (and never for scheduled mail). Resend reports it here.
+  async function saveMessageId(emailId, messageId) {
+    if (messageId) await query(
+      `update public.frankiflow_mail_messages set internet_message_id = $2
+       where resend_email_id = $1 and direction = 'outbound' and internet_message_id is null`,
+      [emailId, messageId]);
+    return ok();
+  }
+
   return async function receive(request) {
     if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
     const apiKey = env('RESEND_API_KEY');
@@ -163,8 +173,10 @@ export function createReceiver({ query, saveFile, Resend, env, fetch: download =
       return new Response('Invalid signature', { status: 400 });
     }
     const emailId = cleanText(event?.data?.email_id, 200).trim();
-    if (event?.type !== 'email.received' || !emailId) return ok();
+    const sent = event?.type === 'email.sent' || event?.type === 'email.delivered';
+    if (!emailId || !(sent || event.type === 'email.received')) return ok();
     try {
+      if (sent) return await saveMessageId(emailId, cleanText(event.data.message_id, 1000).trim());
       return await store(resend, event, emailId);
     } catch (failure) {
       console.error('Inbound processing failed', failure);
