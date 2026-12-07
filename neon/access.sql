@@ -10,8 +10,9 @@ do $$ declare r record; begin
 end $$;
 
 -- Lets the Netlify functions ask the database who the caller is.
+-- Keep the `return` form: API roles have no USAGE on schema auth, so a quoted body fails.
 create or replace function public.frankiflow_mail_current_user() returns uuid
-  language sql stable as $$ select auth.uid()::uuid $$;
+  language sql stable return auth.uid()::uuid;
 
 CREATE OR REPLACE FUNCTION public.frankiflow_mail_can_access_account(p_account_id uuid)
  RETURNS boolean
