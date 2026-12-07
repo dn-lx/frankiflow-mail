@@ -19,7 +19,8 @@ Production and `develop` still use Supabase.
 
 ## To switch on incoming mail
 1. Netlify, branch `db-migration` only: set `DATABASE_URL`, `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`.
-2. Resend: add a second webhook for `email.received` to
+2. Resend: add a second webhook for `email.received`, `email.sent` and `email.delivered`
+   (the last two store the Message-ID that threads replies) to
    `https://db-migration--frankiflow-mail.netlify.app/api/receive-mail`. Its signing secret is
    `RESEND_WEBHOOK_SECRET`. The Supabase webhook stays, so production keeps receiving.
 
