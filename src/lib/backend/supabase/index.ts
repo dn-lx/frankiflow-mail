@@ -1,4 +1,4 @@
-import type { RealtimeChannel, Session } from '@supabase/supabase-js';
+import type { Session } from '@supabase/supabase-js';
 import type {
   AttachmentMeta, Draft, Folder, MailBackend, Mailbox, Message, OutgoingAttachment,
   SendResult, Settings, Signature, Template, ThreadQuery, UserSession,
@@ -272,7 +272,6 @@ function validateFiles(files: FilePayload[]): void {
 
 export function createSupabaseBackend(): MailBackend {
   const listeners = new Set<() => void>();
-  let channel: RealtimeChannel | null = null;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
   let generation = 0;
   let authSubscription: { unsubscribe(): void } | undefined;
@@ -296,19 +295,9 @@ export function createSupabaseBackend(): MailBackend {
     }, 60_000);
   }
 
-  function removeChannel(): void {
-    const previous = channel;
-    channel = null;
-    if (previous) {
-      try { void supabase.removeChannel(previous).catch(() => { /* Already disconnected. */ }); }
-      catch { /* Safari can throw even while closing a CSP-blocked socket. */ }
-    }
-  }
-
   function stopTransport(): void {
     generation++;
     stopPolling();
-    removeChannel();
   }
 
   async function sessionWithAccess(): Promise<{ session: Session; user: UserSession } | null> {
@@ -334,6 +323,7 @@ export function createSupabaseBackend(): MailBackend {
     return result;
   }
 
+  // Neon has no change feed, so a signed-in page is refreshed by polling.
   async function connect(): Promise<void> {
     stopTransport();
     const current = generation;
@@ -341,20 +331,8 @@ export function createSupabaseBackend(): MailBackend {
     startPolling();
     try {
       const auth = await sessionWithAccess();
-      if (current !== generation || !listeners.size) return;
-      if (!auth) { stopPolling(); return; }
-      const next = supabase.channel(`frankiflow-mail-live-${auth.user.userId}`);
-      channel = next;
-      // Both channel construction and subscribe() can throw synchronously under Safari CSP.
-      next.on('postgres_changes', { event: '*', schema: 'public', table: TABLE.messages }, () => notify());
-      next.subscribe(status => {
-        if (channel !== next || !listeners.size) return;
-        if (status === 'SUBSCRIBED') stopPolling();
-        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') startPolling();
-      });
-    } catch {
-      if (current === generation && listeners.size) { removeChannel(); startPolling(); }
-    }
+      if (current === generation && !auth) stopPolling();
+    } catch { /* Keep polling; the next refresh reports the problem. */ }
   }
 
   function visible(): void {
@@ -362,7 +340,7 @@ export function createSupabaseBackend(): MailBackend {
   }
   function online(): void {
     visible();
-    if (!channel) void connect();
+    if (pollTimer === undefined) void connect();
   }
 
   async function mailboxesFor(userId: string): Promise<Mailbox[]> {
@@ -623,7 +601,7 @@ export function createSupabaseBackend(): MailBackend {
       // Exactly one request. A transport failure after dispatch can mean delivery succeeded.
       const response = await fetch(CONFIG.sendFunctionUrl, {
         method: 'POST', headers: { 'Content-Type': 'application/json',
-          Authorization: `Bearer ${auth.session.access_token}`, apikey: CONFIG.supabasePublishableKey },
+          Authorization: `Bearer ${auth.session.access_token}` },
         body: JSON.stringify(body),
       });
       const responseBody = await response.text();
@@ -700,7 +678,7 @@ export function createSupabaseBackend(): MailBackend {
     try {
       response = await fetch(CONFIG.aiFunctionUrl, {
         method: 'POST', headers: { 'Content-Type': 'application/json',
-          Authorization: `Bearer ${auth.session.access_token}`, apikey: CONFIG.supabasePublishableKey },
+          Authorization: `Bearer ${auth.session.access_token}` },
         body: JSON.stringify(body), signal: controller.signal,
       });
       try { payload = row(JSON.parse(await response.text())); } catch { payload = {}; }
@@ -743,9 +721,8 @@ export function createSupabaseBackend(): MailBackend {
       try {
         await requireSession();
         if (newPassword.length < 12) return { ok: false, error: 'auth:invalid' };
-        const result = await supabase.auth.updateUser({ password: newPassword });
-        if (result.error) return { ok: false, error: authFailure(result.error) };
-        return { ok: true };
+        // Neon Auth cannot set a password for a signed-in user without the current one.
+        return { ok: false, error: 'auth:invalid' };
       } catch (error) { return { ok: false, error: errorFor(error, 'auth:invalid').message }; }
     },
     onChange(listener) {
@@ -967,7 +944,7 @@ export function createSupabaseBackend(): MailBackend {
       try {
         response = await fetch(CONFIG.sendFunctionUrl, {
           method: 'POST', headers: { 'Content-Type': 'application/json',
-            Authorization: `Bearer ${auth.session.access_token}`, apikey: CONFIG.supabasePublishableKey },
+            Authorization: `Bearer ${auth.session.access_token}` },
           body: JSON.stringify({ action: 'cancel-scheduled', message_id: messageId }),
         });
       } catch { throw new Error('send:cancel-failed'); }

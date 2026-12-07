@@ -1,9 +1,9 @@
-// Public browser configuration, copied from legacy/assets/config.js.
+// Public browser configuration. The database and logins are the Neon db-migration branch;
+// /neon-auth and /api/* are Netlify functions of this site.
 export const CONFIG = {
-  supabaseUrl: 'https://bdeajozhylypiidrldka.supabase.co',
-  supabasePublishableKey: 'sb_publishable_FX7QKUBZQmwykGcgv8SdfQ_lGRZF8n2',
-  sendFunctionUrl: 'https://bdeajozhylypiidrldka.supabase.co/functions/v1/send-mail',
-  aiFunctionUrl: 'https://bdeajozhylypiidrldka.supabase.co/functions/v1/ai-mail',
+  dataApiUrl: 'https://ep-shy-recipe-bgg266bs.apirest.c-9.eu-central-1.aws.neon.tech/frankiflow-mail/rest/v1',
+  sendFunctionUrl: '/api/send-mail',
+  aiFunctionUrl: '/api/ai-mail',
 } as const;
 
 export const ATTACHMENT_BUCKET = 'frankiflow-mail-attachments';
