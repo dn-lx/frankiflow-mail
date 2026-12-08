@@ -4,7 +4,7 @@
 import { PostgrestClient } from '@supabase/postgrest-js';
 import { getStore } from '@netlify/blobs';
 
-export const AUTH_URL = 'https://ep-shy-recipe-bgg266bs.neonauth.c-9.eu-central-1.aws.neon.tech/frankiflow-mail/auth';
+export const AUTH_URL = process.env.NEON_AUTH_URL; // Netlify variable, per branch
 export const DATA_URL = 'https://ep-shy-recipe-bgg266bs.apirest.c-9.eu-central-1.aws.neon.tech/frankiflow-mail/rest/v1';
 
 const store = () => getStore({ name: 'frankiflow-mail-attachments', consistency: 'strong' });
