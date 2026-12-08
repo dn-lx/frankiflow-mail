@@ -1,11 +1,11 @@
-// Neon endpoints of the db-migration database branch, and a server client shaped like
+// Neon endpoints of this deploy's database branch, and a server client shaped like
 // the part of supabase-js that the send-mail and ai-mail handlers use.
 // Every database call carries the caller's own token, so row level security still applies.
 import { PostgrestClient } from '@supabase/postgrest-js';
 import { getStore } from '@netlify/blobs';
 
 export const AUTH_URL = process.env.NEON_AUTH_URL; // Netlify variable, per branch
-export const DATA_URL = 'https://ep-shy-recipe-bgg266bs.apirest.c-9.eu-central-1.aws.neon.tech/frankiflow-mail/rest/v1';
+export const DATA_URL = process.env.NEXT_PUBLIC_NEON_DATA_API_URL; // Netlify variable, per branch
 
 const store = () => getStore({ name: 'frankiflow-mail-attachments', consistency: 'strong' });
 const failed = (message, status) => ({ data: null, error: { message, status } });
