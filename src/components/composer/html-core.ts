@@ -174,6 +174,14 @@ export function createHtmlKit(env: HtmlEnv | null): HtmlKit {
       const style = (p.getAttribute('style') ?? '').trim().replace(/;$/, '');
       p.setAttribute('style', style ? `${style}; margin: 0` : 'margin: 0');
     });
+    // A logo shares its paragraph with the name in pasted signatures. Mail clients then put the
+    // name beside the image; as a block the logo sits above the text, as in the composer.
+    doc.body.querySelectorAll('img').forEach((img) => {
+      const width = Number.parseInt(img.getAttribute('width') ?? '', 10);
+      if (!(width >= 40)) return;
+      const style = (img.getAttribute('style') ?? '').trim().replace(/;$/, '');
+      img.setAttribute('style', style ? `${style}; display: block` : 'display: block');
+    });
     return doc.body.innerHTML;
   };
 
