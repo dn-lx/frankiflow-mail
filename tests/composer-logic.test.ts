@@ -264,7 +264,19 @@ describe('cleanHtml and friends', () => {
     const out = kit.cleanComposeHtml('<p>Hi</p><script>alert(1)</script>');
     assert.ok(!/<script/i.test(out));
     assert.ok(!out.includes('alert'));
-    assert.ok(out.includes('<p>Hi</p>'));
+    assert.ok(out.includes('<p style="margin: 0">Hi</p>'));
+  });
+
+  it('sends paragraphs without margin so blank lines keep the composer spacing', () => {
+    const out = kit.cleanComposeHtml('<p>a</p><p><br></p><p style="color: red">b</p><blockquote data-ff-quote=""><p>q</p></blockquote>');
+    assert.ok(out.includes('<p style="margin: 0">a</p><p style="margin: 0"><br></p>'));
+    assert.ok(out.includes('<p style="color: red; margin: 0">b</p>'));
+  });
+
+  it('puts a logo above the text beside it, not inline with it', () => {
+    const out = kit.cleanComposeHtml('<p><img width="96" height="96" src="https://x.example/l.png"><strong>Name</strong></p><p><img width="16" src="https://x.example/i.png"> Tel</p>');
+    assert.ok(/<img[^>]*width="96"[^>]*style="display: block"/.test(out) || /<img[^>]*style="display: block"[^>]*width="96"/.test(out));
+    assert.ok(!/width="16"[^>]*display: block|display: block[^>]*width="16"/.test(out));
   });
 
   it('removes onerror handlers from images', () => {

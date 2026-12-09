@@ -161,6 +161,30 @@ export function createHtmlKit(env: HtmlEnv | null): HtmlKit {
     return doc.body.innerHTML;
   };
 
+  /**
+   * Content leaving the composer. The editor draws paragraphs with no margin, but mail clients
+   * give <p> a 1em margin, which makes every blank line look like three. Inline margin:0 keeps
+   * the spacing the writer saw (quotes keep their own block margin).
+   */
+  const cleanOutgoing = (html: string): string => {
+    const clean = cleanHtml(html, { keepMarkers: true, allowRemoteImages: true, allowStyle: true });
+    const doc = clean ? parse(clean) : null;
+    if (!doc) return clean;
+    doc.body.querySelectorAll('p').forEach((p) => {
+      const style = (p.getAttribute('style') ?? '').trim().replace(/;$/, '');
+      p.setAttribute('style', style ? `${style}; margin: 0` : 'margin: 0');
+    });
+    // A logo shares its paragraph with the name in pasted signatures. Mail clients then put the
+    // name beside the image; as a block the logo sits above the text, as in the composer.
+    doc.body.querySelectorAll('img').forEach((img) => {
+      const width = Number.parseInt(img.getAttribute('width') ?? '', 10);
+      if (!(width >= 40)) return;
+      const style = (img.getAttribute('style') ?? '').trim().replace(/;$/, '');
+      img.setAttribute('style', style ? `${style}; display: block` : 'display: block');
+    });
+    return doc.body.innerHTML;
+  };
+
   const htmlToText = (html: string): string => {
     const doc = html ? parse(html) : null;
     if (!doc) return '';
@@ -264,7 +288,7 @@ export function createHtmlKit(env: HtmlEnv | null): HtmlKit {
 
   return {
     cleanHtml,
-    cleanComposeHtml: (html) => cleanHtml(html, { keepMarkers: true, allowRemoteImages: true, allowStyle: true }),
+    cleanComposeHtml: cleanOutgoing,
     cleanPastedHtml: (html) => cleanHtml(html, { keepMarkers: false, allowRemoteImages: true }),
     textToHtml,
     htmlToText,
