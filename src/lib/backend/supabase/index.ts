@@ -292,7 +292,7 @@ export function createSupabaseBackend(): MailBackend {
     pollTimer = setInterval(() => {
       // Consumers refresh their current query on this invalidation, not the entire mailbox.
       if (listeners.size && document.visibilityState === 'visible' && !offline()) notify();
-    }, 60_000);
+    }, 10_000);
   }
 
   function stopTransport(): void {
