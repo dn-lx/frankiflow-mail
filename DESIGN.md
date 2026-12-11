@@ -71,7 +71,7 @@ Check every screen at 375, 768 and 1440 px: no horizontal scroll, no clipped tex
 
 - Sizes: 14 (inline in chips and meta), 16 (small buttons, menus), 20 (toolbar and icon
   buttons), 24 (bottom bar, empty states, error cards). No other sizes.
-- Line icons from `ui/Icon.tsx`, 1.75 stroke, `currentColor`. Icon-only buttons always have an
+- Line icons from `ui/icon.tsx`, 1.75 stroke, `currentColor`. Icon-only buttons always have an
   accessible name and a matching tooltip (`IconButton` `label`).
 
 ## Components

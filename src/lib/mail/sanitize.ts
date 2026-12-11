@@ -1,3 +1,7 @@
+// SECURITY: cleans the HTML of received mail before it is shown. It removes scripts,
+// forms and hidden tracking images, and blocks remote images unless allowed.
+// Used by MessageView. Change with care and run the tests (tests/sanitize.test.ts).
+
 import DOMPurify from 'dompurify';
 
 export interface PurifyLike {
@@ -116,6 +120,7 @@ function getInlineStyleProp(styleText: string, prop: string): string | null {
   return m ? m[1]!.trim().toLowerCase() : null;
 }
 
+// A tiny or hidden image exists only to tell the sender that the mail was opened.
 function isTrackingPixel(el: Element, tag: string): boolean {
   if (tag !== 'img' && tag !== 'image') return false;
   const styleText = el.getAttribute('style') ?? '';
@@ -392,6 +397,7 @@ function rewriteSingleCssFragment(
   return { css: out, blockedCount };
 }
 
+// Styles can load things from the internet too, so each style rule is checked.
 function rewriteCssRules(text: string, allowRemoteImages: boolean): { css: string; blockedCount: number } {
   let blockedCount = 0;
   const outRules: string[] = [];

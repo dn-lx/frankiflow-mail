@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cancelScheduledMessages, scheduledToDraft, type CancelScheduledBackend } from '../src/lib/mail/cancelScheduled.ts';
+import { cancelScheduledMessages, scheduledToDraft, type CancelScheduledBackend } from '../src/lib/mail/cancel-scheduled.ts';
 import { createDemoBackend } from '../src/lib/backend/demo/index.ts';
 import type { Draft, Message, MessagePatch } from '../src/lib/backend/types.ts';
 import { createMemoryStorage } from './helpers/memory-storage.ts';

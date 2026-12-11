@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createSerialQueue, guardRedirect, rollbackPatch } from '../src/components/providers/appLogic.ts';
+import { createSerialQueue, guardRedirect, rollbackPatch } from '../src/components/providers/app-logic.ts';
 
 const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
 const layout = readFileSync(new URL('../src/app/layout.tsx', import.meta.url), 'utf8');

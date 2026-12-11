@@ -1,3 +1,6 @@
+// Saves and loads the demo's data (users, mail, settings) in the browser's local
+// storage. Used only by the demo backend.
+
 import type {
   Contact,
   DemoUser,
@@ -113,6 +116,7 @@ function fromBase64(base64: string): Uint8Array {
 
 const PBKDF2_ITERATIONS = 100_000;
 
+// Even demo passwords are stored scrambled (hashed), never as plain text.
 export async function hashPassword(
   password: string,
   existingSaltBase64?: string
@@ -182,6 +186,7 @@ function isValidUserRecord(u: unknown): u is DemoUserRecord {
   );
 }
 
+// Returns null for missing, damaged or outdated data, so the demo starts fresh instead of crashing.
 export function loadState(storage: Storage): DemoState | null {
   const raw = storage.getItem(STATE_KEY);
   if (!raw) return null;
