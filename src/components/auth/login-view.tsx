@@ -1,6 +1,6 @@
 'use client';
 
-// The sign-in screen. In demo mode it also offers to fill in the demo login.
+// The sign-in screen. Only an already-active demo mode (tests) shows demo helpers.
 // Used by app/login/page.tsx.
 
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
@@ -198,20 +198,7 @@ export function LoginView() {
 
         <p className={styles.forgotNote}>{t('auth.login.forgotNote')}</p>
 
-        <div className={styles.divider} role="separator">
-          <span>{t('auth.login.divider')}</span>
-        </div>
-
-        {mode === 'live' ? (
-          <Button
-            type="button"
-            variant="secondary"
-            fullWidth
-            onClick={() => setMode('demo')}
-          >
-            {t('auth.login.tryDemo')}
-          </Button>
-        ) : (
+        {mode === 'demo' && (
           <div className={styles.demoFooter}>
             <Link prefetch={false} href="/demo-admin/" className={styles.demoLink}>
               {t('auth.login.manageDemoUsers')}

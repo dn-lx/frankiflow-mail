@@ -49,10 +49,6 @@ export const AUTH_STRINGS = {
     de: 'oder',
     en: 'or',
   },
-  'auth.login.tryDemo': {
-    de: 'Demo ausprobieren',
-    en: 'Try demo mode',
-  },
   'auth.login.demoHint': {
     de: 'Demo: demo@frankiflow.de / demo1234',
     en: 'Demo: demo@frankiflow.de / demo1234',
