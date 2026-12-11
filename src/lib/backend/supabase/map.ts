@@ -17,6 +17,16 @@ export function rows(value: unknown): Row[] {
   return Array.isArray(value) ? value.map(row) : [];
 }
 
+/** Old imported mails may store HTML as the preview; show plain text in the list. */
+export function cleanPreview(value: string): string {
+  if (!value.includes('<')) return value;
+  return value
+    .replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]*>?/g, ' ')
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ').trim().slice(0, 180);
+}
+
 export function string(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
 }
@@ -105,7 +115,7 @@ export function messageFromRow(
     from: { address: string(message.from_address), name: string(message.from_name) },
     to: addresses(message.to_addresses), cc: addresses(message.cc_addresses), bcc: addresses(message.bcc_addresses),
     replyTo: optional(message.reply_to), subject: string(message.subject),
-    textBody: string(message.text_body), htmlBody: string(message.html_body), preview: string(message.preview),
+    textBody: string(message.text_body), htmlBody: string(message.html_body), preview: cleanPreview(string(message.preview)),
     isRead: boolean(message.is_read), isStarred: boolean(message.is_starred), isPinned: boolean(message.is_pinned),
     priority: message.priority === 'high' ? 'high' : message.priority === 'low' ? 'low' : 'normal',
     hasAttachments: boolean(message.has_attachments) || attachments.length > 0,
