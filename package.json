@@ -7,6 +7,9 @@
     "dev": "next dev",
     "build": "next build",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "node --experimental-strip-types --test \"tests/**/*.test.ts\" && node --test tests/ai-mail.test.mjs tests/receive-mail.test.mjs",
     "test:edge": "node --test tests/ai-mail.test.mjs legacy/tests/send-mail.test.mjs",
     "test:legacy": "node --test legacy/tests/",
@@ -31,7 +34,10 @@
     "@types/node": "^22",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
     "jsdom": "31.0.1",
+    "prettier": "^3.9.10",
     "typescript": "~5.9"
   },
   "engines": {
