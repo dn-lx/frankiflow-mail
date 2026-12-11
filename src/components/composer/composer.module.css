@@ -1,7 +1,7 @@
 /*
  * Composer windows: docked at the right edge on desktop (max 70vh, so the reader
  * stays readable), full-screen sheet below 1024px (phones and tablets).
- * The 1023px breakpoint must match `phone` in ComposerProvider.tsx.
+ * The 1023px breakpoint must match `phone` in composer-provider.tsx.
  */
 
 .dock {
