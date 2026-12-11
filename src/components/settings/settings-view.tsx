@@ -9,85 +9,16 @@ import { useRouter } from 'next/navigation';
 import type { Mailbox, Settings, Signature, Template } from '@/lib/backend/types';
 import { describeError, translate } from '@/lib/i18n';
 import { useApp } from '@/components/providers/app-provider';
-import {
-  Badge,
-  Button,
-  Dialog,
-  EmptyState,
-  Icon,
-  Select,
-  Skeleton,
-  Switch,
-  TextField,
-  useToast,
-} from '@/components/ui';
+import { Badge, Button, Dialog, EmptyState, Icon, Select, Skeleton, Switch, TextField, useToast } from '@/components/ui';
 import { PasswordField } from '@/components/auth/password-field';
 import { RichEditor } from './rich-editor';
 import { escapeHtml, evaluatePasswordStrength, passwordMinLength, sanitizeEditorHtml } from './sanitize';
 import './strings';
 import styles from './settings-view.module.css';
+import { type SectionId, type SignatureDraft, SECTIONS, stripHtmlPreview, SHORTCUTS_LIST } from './sections';
+import { pushGuardEntry, isGuardState } from './history-guard';
 
 export { evaluatePasswordStrength };
-
-type SectionId =
-  | 'appearance'
-  | 'reading'
-  | 'sending'
-  | 'signatures'
-  | 'templates'
-  | 'account'
-  | 'shortcuts';
-
-interface SignatureDraft {
-  id: string;
-  mailboxId: string;
-  html: string;
-  isDefault: boolean;
-  dirty: boolean;
-}
-
-const SECTIONS: { id: SectionId; labelKey: string }[] = [
-  { id: 'appearance', labelKey: 'settings.section.appearance' },
-  { id: 'reading', labelKey: 'settings.section.reading' },
-  { id: 'sending', labelKey: 'settings.section.sending' },
-  { id: 'signatures', labelKey: 'settings.section.signatures' },
-  { id: 'templates', labelKey: 'settings.section.templates' },
-  { id: 'account', labelKey: 'settings.section.account' },
-  { id: 'shortcuts', labelKey: 'settings.section.shortcuts' },
-];
-
-const SHORTCUTS_LIST: { keys: string[]; labelKey: string }[] = [
-  { keys: ['j', 'k'], labelKey: 'settings.shortcuts.nextPrev' },
-  { keys: ['Enter'], labelKey: 'settings.shortcuts.open' },
-  { keys: ['u'], labelKey: 'settings.shortcuts.back' },
-  { keys: ['c'], labelKey: 'settings.shortcuts.compose' },
-  { keys: ['/'], labelKey: 'settings.shortcuts.search' },
-  { keys: ['e'], labelKey: 'settings.shortcuts.archive' },
-  { keys: ['#'], labelKey: 'settings.shortcuts.delete' },
-  { keys: ['s'], labelKey: 'settings.shortcuts.star' },
-  { keys: ['r'], labelKey: 'settings.shortcuts.reply' },
-  { keys: ['a'], labelKey: 'settings.shortcuts.replyAll' },
-  { keys: ['f'], labelKey: 'settings.shortcuts.forward' },
-  { keys: ['?'], labelKey: 'settings.shortcuts.help' },
-  { keys: ['Ctrl/⌘', 'Enter'], labelKey: 'settings.shortcuts.send' },
-];
-
-/** history.state key of the entry that guards unsaved changes against browser Back. */
-const GUARD_KEY = 'ffSettingsGuard';
-
-function isGuardState(state: unknown): boolean {
-  return !!(state && typeof state === 'object' && (state as Record<string, unknown>)[GUARD_KEY]);
-}
-
-/** Pushes the guard entry (same URL, keeps the router's state so Next.js handles it). */
-function pushGuardEntry(): void {
-  window.history.pushState({ ...(window.history.state ?? {}), [GUARD_KEY]: true }, '', window.location.href);
-}
-
-function stripHtmlPreview(html: string): string {
-  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  return text.length > 120 ? `${text.slice(0, 117)}…` : text;
-}
 
 // One component for all settings sections; activeSection decides which one is visible.
 export function SettingsView() {
