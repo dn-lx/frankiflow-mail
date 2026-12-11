@@ -5,281 +5,44 @@
 
 import type { Session } from '@supabase/supabase-js';
 import type {
-  AttachmentMeta, Draft, Folder, MailBackend, Mailbox, Message, OutgoingAttachment,
-  SendResult, Settings, Signature, Template, ThreadQuery, UserSession,
+  AttachmentMeta,
+  Draft,
+  MailBackend,
+  Mailbox,
+  Message,
+  OutgoingAttachment,
+  SendResult,
+  Settings,
+  Signature,
+  Template,
+  ThreadQuery,
+  UserSession,
 } from '../types.ts';
 import { abortError, throwIfAborted } from '../../ai.ts';
 import { validateGenerate, validateTranslate } from '../ai-validate.ts';
 import { supabase } from './client.ts';
 import { ATTACHMENT_BUCKET, CONFIG } from './config.ts';
 import {
-  addresses, attachmentFromRow, draftToRow, labelFromRow, mailboxFromRow, messageFromRow,
-  messagePatchToRow, row, rows, settingsFromRow, settingsToLocal, settingsToRow,
-  string, threadsFromMessages, type Row,
+  attachmentFromRow,
+  draftToRow,
+  labelFromRow,
+  mailboxFromRow,
+  messageFromRow,
+  messagePatchToRow,
+  row,
+  settingsFromRow,
+  settingsToLocal,
+  settingsToRow,
+  string,
+  threadsFromMessages,
+  type Row,
 } from './map.ts';
+import { offline, checked, readRow, TABLE, successful, readRows, errorFor, readAll, required, PAGE_SIZE, authFailure } from './db-requests.ts';
+import { type FilePayload, MAX_FILE, encodeBytes, extractInlineImages, validateFiles } from './outgoing-files.ts';
+import { like, searchTokens, selectMessages, searchProjection, inFolder, beforeCursor, applySearch, cursorOf, RECIPIENT_SCAN_MAX, RECIPIENT_SCAN_LIMIT, RECIPIENT_SCAN_BATCH, matchesRecipients, FOLDERS, quoted, pattern } from './message-query.ts';
+import { readLocalSettings, localSettingsKey, templateFromRow, textFromHtml } from './local-data.ts';
 
-const TABLE = {
-  users: 'frankiflow_mail_users', accounts: 'frankiflow_mail_accounts',
-  userAccounts: 'frankiflow_mail_user_accounts', messages: 'frankiflow_mail_messages',
-  attachments: 'frankiflow_mail_attachments', labels: 'frankiflow_mail_labels',
-  messageLabels: 'frankiflow_mail_message_labels', contacts: 'frankiflow_mail_contacts',
-  settings: 'frankiflow_mail_settings', signatures: 'frankiflow_mail_signatures',
-  templates: 'frankiflow_mail_templates', threads: 'frankiflow_mail_threads',
-} as const;
-
-const FOLDERS: Folder[] = ['inbox', 'sent', 'drafts', 'scheduled', 'snoozed', 'archive', 'spam', 'trash', 'starred', 'all'];
-const PAGE_SIZE = 1000;
-const MAX_FILE = 8 * 1024 * 1024;
-const MAX_TOTAL = 18 * 1024 * 1024;
-const RECIPIENT_SCAN_BATCH = 200;
-// Recipient (`to:`/`cc:`) search filters in the browser. A page stops after the soft limit once it
-// has at least one match; without a match it keeps scanning up to the hard cap. Known limit: an
-// account with no match in 25000 consecutive rows still gets an empty page with a cursor, and
-// the list then offers "load more" for the next 25000 rows.
-const RECIPIENT_SCAN_LIMIT = 5000;
-const RECIPIENT_SCAN_MAX = 25_000;
 const AI_TIMEOUT_MS = 30_000;
-const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
-
-// Return codes only: provider/DB messages can contain addresses or message content.
-function errorFor(value: unknown, fallback = 'db:unknown'): Error {
-  const detail = row(value);
-  const message = value instanceof Error ? value.message : string(detail.message);
-  if (/^(auth:(invalid|not-authorized|required)|network:offline|permission:denied|send:(failed|unconfirmed)|not-found|mode:live-only|invalid:[\w-]+|ai:(invalid|unavailable|limit|blocked|failed)|db:[\w-]+)$/.test(message)) {
-    return new Error(message);
-  }
-  const code = string(detail.code);
-  const status = Number(detail.status ?? detail.statusCode);
-  if (offline() || value instanceof TypeError || /fetch|network|load failed/i.test(message)) return new Error('network:offline');
-  if (code === '42501' || status === 403) return new Error('permission:denied');
-  if (code === 'PGRST116' || status === 404) return new Error('not-found');
-  if (code === 'PGRST301' || code === 'PGRST302' || status === 401
-    || code === 'session_not_found' || code === 'refresh_token_not_found') return new Error('auth:required');
-  if (code === 'invalid_credentials' || code === 'user_banned' || code === 'email_not_confirmed') return new Error('auth:invalid');
-  return new Error(code ? `db:${code.replace(/[^\w-]/g, '')}` : fallback);
-}
-
-function authFailure(value: unknown): string {
-  const code = errorFor(value, 'auth:invalid').message;
-  return code.startsWith('db:') ? 'auth:invalid' : code;
-}
-
-async function successful<T extends { error: unknown }>(request: PromiseLike<T>): Promise<T> {
-  try {
-    const result = await request;
-    if (result.error) throw result.error;
-    return result;
-  } catch (error) { throw errorFor(error); }
-}
-
-async function checked<T>(request: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
-  return (await successful(request)).data;
-}
-
-async function readRows(request: PromiseLike<{ data: unknown; error: unknown }>): Promise<Row[]> {
-  return rows(await checked(request));
-}
-
-async function readRow(request: PromiseLike<{ data: unknown; error: unknown }>): Promise<Row | null> {
-  const data = await checked(request);
-  return data === null ? null : row(data);
-}
-
-async function readAll(
-  page: (first: number, last: number) => PromiseLike<{ data: unknown; error: unknown }>,
-): Promise<Row[]> {
-  const result: Row[] = [];
-  for (let first = 0; ; first += PAGE_SIZE) {
-    const batch = await readRows(page(first, first + PAGE_SIZE - 1));
-    result.push(...batch);
-    if (batch.length < PAGE_SIZE) return result;
-  }
-}
-
-function required(value: Row | null): Row {
-  if (!value) throw new Error('not-found');
-  return value;
-}
-
-function quoted(value: string): string {
-  // PostgREST quoted values protect commas, parentheses, quotes and backslashes.
-  return JSON.stringify(value);
-}
-
-function like(value: string): string {
-  return value.replace(/[\\%_,()]/g, character => `\\${character}`);
-}
-
-function pattern(value: string): string { return `%${like(value)}%`; }
-
-function selectMessages(selection = '*', head = false) {
-  return supabase.from(TABLE.messages).select(selection, head ? { count: 'exact', head: true } : {});
-}
-type MessageQuery = ReturnType<typeof selectMessages>;
-
-// One folder policy for lists and counts, matching the demo backend:
-// `all` excludes spam, trash, drafts and scheduled; `starred` excludes trash and spam.
-function inFolder(query: MessageQuery, folder: Folder, now: string): MessageQuery {
-  if (folder === 'all') {
-    return query.or('folder.is.null,folder.not.in.(spam,trash,drafts,scheduled)')
-      .or('direction.is.null,direction.neq.draft');
-  }
-  if (folder === 'starred') return query.eq('is_starred', true).or('folder.is.null,folder.not.in.(trash,spam)');
-  if (folder === 'inbox') {
-    return query.or(`folder.eq.inbox,and(folder.eq.snoozed,snoozed_until.lte.${quoted(now)})`);
-  }
-  if (folder === 'snoozed') {
-    return query.eq('folder', 'snoozed').or(`snoozed_until.is.null,snoozed_until.gt.${quoted(now)}`);
-  }
-  return query.eq('folder', folder);
-}
-
-function byMessageDate(query: MessageQuery, operator: 'lt' | 'gte', date: string): MessageQuery {
-  const value = quoted(date);
-  return query.or(`received_at.${operator}.${value},and(received_at.is.null,sent_at.${operator}.${value}),and(received_at.is.null,sent_at.is.null,created_at.${operator}.${value})`);
-}
-
-interface SearchToken { key: string; value: string }
-// Splits search text such as `from:anna "two words"` into key and value pairs.
-function searchTokens(search = ''): SearchToken[] {
-  return (search.match(/(?:[^\s"]+|"[^"]*")+/g) ?? []).map(raw => {
-    const token = raw.replace(/"/g, '');
-    const separator = token.indexOf(':');
-    return separator > 0 ? { key: token.slice(0, separator).toLowerCase(), value: token.slice(separator + 1) }
-      : { key: '', value: token };
-  }).filter(token => token.value.length > 0);
-}
-
-function searchProjection(tokens: SearchToken[], labelId?: string): string {
-  const selection = ['*'];
-  if (labelId) selection.push('view_label:frankiflow_mail_message_labels!inner(label_id)');
-  tokens.forEach((token, index) => {
-    if (token.key === 'label') selection.push(`search_label_${index}:frankiflow_mail_message_labels!inner(label:frankiflow_mail_labels!inner(name))`);
-  });
-  return selection.join(',');
-}
-
-// Turns each search term into a database filter.
-function applySearch(query: MessageQuery, tokens: SearchToken[], now: string): MessageQuery {
-  tokens.forEach((token, index) => {
-    const { key, value } = token;
-    const lower = value.toLowerCase();
-    if (key === 'from') {
-      const valuePattern = quoted(pattern(value));
-      query = query.or(`from_address.ilike.${valuePattern},from_name.ilike.${valuePattern}`);
-    } else if (key === 'subject') query = query.ilike('subject', pattern(value));
-    // `to:` is matched in the browser (matchesRecipients): text[] columns have no ilike operator.
-    else if (key === 'to') return;
-    else if (key === 'label') query = query.ilike(`search_label_${index}.label.name`, pattern(value));
-    else if (key === 'is') {
-      if (lower === 'unread') query = query.or('is_read.eq.false,is_read.is.null');
-      if (lower === 'read') query = query.eq('is_read', true);
-      if (lower === 'starred') query = query.eq('is_starred', true);
-      if (lower === 'unstarred') query = query.or('is_starred.eq.false,is_starred.is.null');
-      if (lower === 'pinned') query = query.eq('is_pinned', true);
-      if (lower === 'important') query = query.eq('priority', 'high');
-      if (lower === 'muted') query = query.eq('is_muted', true);
-    } else if (key === 'has' && lower === 'attachment') {
-      // An embedded column inside a top-level or() is not reliably supported by PostgREST; use the flag.
-      query = query.eq('has_attachments', true);
-    } else if (key === 'in' && FOLDERS.includes(lower as Folder)) {
-      query = inFolder(query, lower as Folder, now);
-    } else if (key === 'before' || key === 'after') {
-      // A bare date means midnight UTC (as in the demo): `after:` includes that day, `before:` excludes it.
-      const stamp = Date.parse(value);
-      if (Number.isFinite(stamp)) query = byMessageDate(query, key === 'before' ? 'lt' : 'gte', new Date(stamp).toISOString());
-    } else if (!key) {
-      const valuePattern = quoted(pattern(value));
-      query = query.or(['subject', 'from_address', 'from_name', 'preview', 'text_body']
-        .map(column => `${column}.ilike.${valuePattern}`).join(','));
-    }
-  });
-  return query;
-}
-
-/** `to:` terms match To, Cc and Bcc case-insensitively and partially (like the demo backend). */
-function matchesRecipients(message: Row, terms: string[]): boolean {
-  const haystack = [...addresses(message.to_addresses), ...addresses(message.cc_addresses),
-    ...addresses(message.bcc_addresses)].join(' ').toLowerCase();
-  return terms.every(term => haystack.includes(term));
-}
-
-function cursorOf(message: Row): string { return `${string(message.created_at)}|${string(message.id)}`; }
-
-// Paging: the cursor is "time|id" of the last row shown. The id breaks ties between equal times.
-function beforeCursor(query: MessageQuery, cursor?: string): MessageQuery {
-  if (!cursor) return query;
-  const [stamp, id] = cursor.split('|');
-  if (!Number.isFinite(Date.parse(stamp))) throw new Error('db:22007');
-  if (!id) return query.lt('created_at', stamp);
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('db:22P02');
-  return query.or(`created_at.lt.${quoted(stamp)},and(created_at.eq.${quoted(stamp)},id.lt.${quoted(id)})`);
-}
-
-function localSettingsKey(userId: string): string { return `ffmail.live.settings.v1:${userId}`; }
-function readLocalSettings(userId: string): Row {
-  try { return row(JSON.parse(window.localStorage.getItem(localSettingsKey(userId)) || '{}')); }
-  catch { return {}; }
-}
-
-function htmlFromText(text: string): string {
-  return text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] || c)
-    .replace(/\r?\n/g, '<br>');
-}
-
-function textFromHtml(html: string): string {
-  const template = document.createElement('template');
-  template.innerHTML = html;
-  template.content.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
-  template.content.querySelectorAll('p,div,li').forEach(element => element.append('\n'));
-  return (template.content.textContent || '').trim();
-}
-
-function templateFromRow(value: Row): Template {
-  return { id: string(value.id), name: string(value.name), subject: string(value.subject),
-    html: string(value.html_body) || htmlFromText(string(value.text_body)) };
-}
-
-interface FilePayload { filename: string; content: string; contentType: string; contentId?: string }
-function encodeBytes(bytes: Uint8Array): string {
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  }
-  return btoa(binary);
-}
-
-// Images pasted into the text are sent as attached files that the HTML points to (cid:),
-// because many mail programs do not show images embedded as data.
-function extractInlineImages(html: string): { html: string; attachments: FilePayload[] } {
-  const template = document.createElement('template');
-  template.innerHTML = html;
-  const attachments: FilePayload[] = [];
-  template.content.querySelectorAll('img').forEach((image, index) => {
-    const match = (image.getAttribute('src') || '').match(/^data:(image\/(?:png|jpe?g|gif|webp));base64,(.+)$/i);
-    if (!match) return;
-    const contentType = match[1].toLowerCase();
-    const extension = contentType.includes('png') ? 'png' : contentType.includes('webp') ? 'webp'
-      : contentType.includes('gif') ? 'gif' : 'jpg';
-    const contentId = `ff-inline-${Date.now()}-${index}@frankiflow`;
-    attachments.push({ filename: `inline-${index + 1}.${extension}`, content: match[2], contentType, contentId });
-    image.setAttribute('src', `cid:${contentId}`);
-  });
-  return { html: template.innerHTML, attachments };
-}
-
-// Checks the file limits before the request, so the user gets an error without a wasted upload.
-function validateFiles(files: FilePayload[]): void {
-  if (files.length > 14) throw new Error('send:failed');
-  let total = 0;
-  for (const file of files) {
-    const content = file.content.replace(/\s/g, '');
-    if (!file.filename.trim() || !content || content.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(content)) throw new Error('send:failed');
-    const size = content.length * 3 / 4 - (content.endsWith('==') ? 2 : content.endsWith('=') ? 1 : 0);
-    total += size;
-    if (size > MAX_FILE || total > MAX_TOTAL) throw new Error('send:failed');
-  }
-}
 
 // Builds the object that implements MailBackend. Everything below shares its private state.
 export function createSupabaseBackend(): MailBackend {
