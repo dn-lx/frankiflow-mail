@@ -1,5 +1,9 @@
 'use client';
 
+// Manages the writing windows (up to three) from anywhere in the app: open, minimise,
+// close. It also runs "send with Undo": the mail waits a few seconds before it really
+// goes. Screens open a window with useComposer().open(). Draws ComposerWindow.
+
 import {
   createContext,
   useCallback,
@@ -265,6 +269,7 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
     return tr('composer.sent.warning');
   }, []);
 
+  // The real send, after the Undo time is over. An "unconfirmed" result is never retried.
   const fire = useCallback(
     async (key: string) => {
       const entry = pending.current.get(key);
@@ -332,6 +337,7 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
     [reopen],
   );
 
+  // Called when Send is pressed: closes the window at once and starts the Undo countdown.
   const onQueueSend = useCallback(
     (key: string, request: SendRequest) => {
       const { settings: s, toast: notify, t: tr } = live.current;

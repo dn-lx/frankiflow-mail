@@ -1,3 +1,7 @@
+// The DEMO backend: a pretend mail server that lives in the browser's local storage.
+// It follows the same MailBackend interface as the live one, so the screens work
+// without any server and no real mail is ever sent. Also used by the tests.
+
 import type {
   AiDraft,
   AiGenerateRequest,
@@ -204,6 +208,7 @@ function compareThreadsDesc(a: ThreadSummary, b: ThreadSummary): number {
   return 0;
 }
 
+// Fake delivery: if a recipient is a demo mailbox, a copy appears in its inbox.
 function deliverToLocalMailboxes(
   state: DemoState,
   outbound: Message,
@@ -288,6 +293,7 @@ function demoDraft(req: AiGenerateRequest): AiDraft {
   return { subject, text: [greeting, ...paragraphs, signOff].join('\n\n') };
 }
 
+// Builds the demo implementation of MailBackend. Tests pass their own storage in.
 export function createDemoBackend(storage?: Storage): MailBackend {
   const store = resolveStorage(storage);
   const skipLatency = storage !== undefined;
@@ -295,6 +301,7 @@ export function createDemoBackend(storage?: Storage): MailBackend {
   let schedulerTimer: ReturnType<typeof setInterval> | null = null;
   let chain: Promise<void> = Promise.resolve();
 
+  // Runs changes one after another, so two quick actions cannot overwrite each other's save.
   function mutate<T>(fn: () => Promise<T>): Promise<T> {
     const next = chain.then(fn, fn);
     chain = next.then(
@@ -326,6 +333,8 @@ export function createDemoBackend(storage?: Storage): MailBackend {
     await abortableDelay(ms, signal);
   }
 
+  // There is no server clock in the demo: wake snoozed mail and "send" scheduled mail
+  // whenever the data is read.
   function processDueTimers(state: DemoState): boolean {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();

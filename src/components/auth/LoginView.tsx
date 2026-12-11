@@ -1,5 +1,8 @@
 'use client';
 
+// The sign-in screen. In demo mode it also offers to fill in the demo login.
+// Used by app/login/page.tsx.
+
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

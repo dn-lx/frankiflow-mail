@@ -10,6 +10,8 @@ export const DATA_URL = process.env.NEXT_PUBLIC_NEON_DATA_API_URL; // Netlify va
 const store = () => getStore({ name: 'frankiflow-mail-attachments', consistency: 'strong' });
 const failed = (message, status) => ({ data: null, error: { message, status } });
 
+// The shared handlers were written for Supabase. This returns an object with the same
+// methods, so they run unchanged. The url and key arguments are ignored.
 export function createClient(_url, _key, options = {}) {
   const authorization = options.global?.headers?.Authorization || '';
   const db = new PostgrestClient(DATA_URL, { headers: { Authorization: authorization } });

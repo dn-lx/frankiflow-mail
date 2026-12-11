@@ -1,5 +1,9 @@
 'use client';
 
+// The right column: shows the open conversation, its toolbar (reply, forward,
+// archive, snooze, labels...) and the reading keyboard shortcuts. Opening a
+// conversation marks it as read. Used by AppShell.
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useComposer } from '@/components/composer';
@@ -54,6 +58,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
  */
 type ToolbarStage = 0 | 1 | 2 | 3 | 4;
 
+// The narrower the column, the more toolbar buttons move into the "more" menu.
 function computeToolbarStage(containerWidth: number, viewportWidth: number): ToolbarStage {
   if (viewportWidth < 600 || containerWidth < 360) return 0;
   if (containerWidth < 440) return 1;

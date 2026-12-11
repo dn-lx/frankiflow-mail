@@ -1,5 +1,9 @@
 'use client';
 
+// SECURITY: shows a mail's HTML inside a locked-down frame (iframe) where no script
+// can run and the mail cannot reach the rest of the app. The rules of that box are
+// in frame-policy.ts. Used by MessageView.
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button } from '@/components/ui';

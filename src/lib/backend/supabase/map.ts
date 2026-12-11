@@ -1,3 +1,7 @@
+// Translates between database rows (snake_case, may be empty or old-format) and the
+// app's objects (camelCase, always complete). Used only by the live backend.
+// If a database column changes, this is the file to update.
+
 import type {
   AttachmentMeta, Draft, Label, Mailbox, Message, MessagePatch, Settings, ThreadSummary,
 } from '../types.ts';
@@ -76,6 +80,7 @@ export function attachmentToRow(attachment: AttachmentMeta, storagePath: string)
 
 const storedFolders = new Set(['inbox', 'sent', 'drafts', 'scheduled', 'snoozed', 'archive', 'spam', 'trash']);
 
+// A snoozed message whose time has passed is shown in the inbox again.
 export function messageFromRow(
   message: Row,
   attachments: AttachmentMeta[] = [],
@@ -129,6 +134,7 @@ export function messageToRow(message: Message): Row {
   };
 }
 
+// Converts a small change ("mark read", "move to trash") into the columns to update.
 export function messagePatchToRow(patch: MessagePatch, now = new Date().toISOString()): Row {
   const result: Row = { updated_at: now };
   if (patch.isRead !== undefined) result.is_read = patch.isRead;

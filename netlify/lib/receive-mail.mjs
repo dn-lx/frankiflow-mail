@@ -20,6 +20,7 @@ function parseMailbox(value) {
     : { name: null, address: trimmed.toLowerCase() };
 }
 
+// The receiving subdomain is only a delivery detail: treat it as the normal company address.
 function canonicalRecipient(value) {
   const { address } = parseMailbox(value);
   return address.endsWith('@inbound.frankiflow.de') ? `${address.split('@')[0]}@frankiflow.de` : address;
@@ -41,6 +42,8 @@ export function createReceiver({ query, saveFile, Resend, env, fetch: download =
   const one = async (text, params) => (await query(text, params))[0] || null;
   const ok = () => new Response('OK', { status: 200 });
 
+  // Which mailbox gets the mail: a directly named one, else the mailbox of the mail it
+  // replies to, else (only for the shared address) the primary mailbox.
   async function findAccount(candidates, transportTo, parentAccountId) {
     const direct = candidates.filter(address => !isShared(address));
     if (direct.length) {
@@ -57,6 +60,7 @@ export function createReceiver({ query, saveFile, Resend, env, fetch: download =
     return one('select id, address from public.frankiflow_mail_accounts where is_primary limit 1', []);
   }
 
+  // Saves one received mail with its thread and attachments. Safe to run twice.
   async function store(resend, event, emailId) {
     if (await one('select id from public.frankiflow_mail_messages where resend_email_id = $1', [emailId])) return ok();
     const { data: email, error } = await resend.emails.receiving.get(emailId);

@@ -1,5 +1,8 @@
 'use client';
 
+// A small formatted-text box for editing signatures and templates. Used by
+// SettingsView. The writing window has a separate, larger editor.
+
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button, IconButton } from '@/components/ui';

@@ -1,5 +1,9 @@
 'use client';
 
+// The main mail screen: sidebar, search bar, conversation list and reader side by
+// side (fewer columns on phones). It connects these parts, decides which
+// conversation is open, and handles the keyboard shortcuts. Used by app/mail/page.tsx.
+
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
@@ -28,6 +32,7 @@ const LIST_ID = 'mail-list';
 const G_TIMEOUT_MS = 1500;
 const G_TARGETS: Record<string, Folder> = { i: 'inbox', s: 'starred', d: 'drafts', t: 'sent' };
 
+// Single-letter shortcuts must not fire while the user is typing.
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
@@ -557,6 +562,7 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
 
 const KEY_STEP = 16;
 
+// The draggable line that changes the width of the conversation list.
 function Splitter({
   width,
   onChange,

@@ -1,5 +1,8 @@
 'use client';
 
+// One line in the conversation list: sender, subject, preview, date, and the quick
+// action buttons. Used by ThreadList.
+
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Avatar, Badge, Checkbox, Icon, IconButton, Menu, type MenuItem } from '@/components/ui';
 import type { Folder, Label, ThreadSummary } from '@/lib/backend/types';
@@ -333,4 +336,5 @@ function ThreadRowImpl({
   );
 }
 
+// memo: a row is redrawn only when its own data changes, which keeps long lists fast.
 export const ThreadRow = memo(ThreadRowImpl);

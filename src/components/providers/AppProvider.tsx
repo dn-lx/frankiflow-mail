@@ -1,5 +1,9 @@
 'use client';
 
+// Holds what every screen needs: the backend, who is signed in, the settings, the
+// language and the theme. It also sends signed-out visitors to the sign-in page.
+// Any component reads these with the useApp() hook.
+
 import {
   createContext,
   useCallback,
@@ -115,6 +119,8 @@ interface StoredUi {
   pending: boolean;
 }
 
+// Theme, density and language are also kept in the browser, so they apply before
+// sign-in and before the server answers.
 function readUi(): StoredUi {
   try {
     const raw = JSON.parse(window.localStorage.getItem(UI_KEY) ?? '{}') as Record<string, unknown>;
@@ -150,6 +156,7 @@ function sameSession(a: UserSession | null, b: UserSession | null): boolean {
   return a.userId === b.userId && a.email === b.email && a.role === b.role && a.mode === b.mode;
 }
 
+// Loads the backend once, then keeps session and settings up to date for all children.
 export function AppProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const path = normalizePath(usePathname());

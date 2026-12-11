@@ -1,3 +1,7 @@
+// The server logic for AI writing and translation (Google Gemini). IN USE although
+// it sits under supabase/: netlify/functions/ai-mail.mjs runs it, as does the old
+// Supabase function. Needs a signed-in user, limits size and rate, logs no mail text.
+
 const MAX_BODY_BYTES = 64 * 1024;
 const RATE_LIMIT = 20;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -146,6 +150,8 @@ function validateTranslate(body) {
   };
 }
 
+// Builds the instruction for writing a draft. User and mail text go into marked blocks,
+// so the AI treats them as material and not as orders.
 export function buildGeneratePayload(req, nonce = newNonce()) {
   const sections = [
     `Write an email draft in ISO 639-1 language "${req.language}" with tone "${req.tone}" and length "${req.length}".`,
@@ -195,6 +201,7 @@ export function buildGeneratePayload(req, nonce = newNonce()) {
   };
 }
 
+// Same idea for translation.
 export function buildTranslatePayload(req, nonce = newNonce()) {
   const text = [
     `Translate the following email into ISO 639-1 language "${req.targetLanguage}" and report its detected ISO 639-1 source language.`,
@@ -235,6 +242,7 @@ export function buildTranslatePayload(req, nonce = newNonce()) {
   };
 }
 
+// Never trust the AI's answer: check its shape and cut it to a safe length.
 export function parseGeminiResponse(data, action) {
   const finishReason = data?.candidates?.[0]?.finishReason;
   if (data?.promptFeedback?.blockReason || BLOCKED_FINISH_REASONS.has(finishReason)) {
@@ -277,6 +285,7 @@ export function parseGeminiResponse(data, action) {
   throw new AiHttpError("ai:failed", 502);
 }
 
+// Builds the request handler. The outside services are passed in, so tests can fake them.
 export function createHandler({
   createClient,
   env,

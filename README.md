@@ -2,6 +2,8 @@
 
 Modern internal webmail for FrankiFlow team and shared company mailboxes.
 
+**New to the code? Start with [How FrankiFlow Mail works](docs/HOW-IT-WORKS.md)** — a plain-English guide with diagrams.
+
 ## Branches
 - `main` — production-ready releases only.
 - `develop` — active development and Netlify testing.

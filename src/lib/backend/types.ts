@@ -1,3 +1,7 @@
+// The shared vocabulary of the app: what a Message, Draft or Settings looks like,
+// and the MailBackend interface that lists every data command a screen may call.
+// Both backends (live and demo) must follow it, so a new command goes into all three.
+
 export type Folder = 'inbox' | 'sent' | 'drafts' | 'scheduled' | 'snoozed' | 'archive' | 'spam' | 'trash' | 'starred' | 'all';
 export type Priority = 'low' | 'normal' | 'high';
 export interface Mailbox { id: string; address: string; displayName: string; isPrimary: boolean; canSend: boolean }

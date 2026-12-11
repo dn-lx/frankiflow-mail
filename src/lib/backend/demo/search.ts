@@ -1,3 +1,6 @@
+// Search for demo mode: understands terms like from:, subject: or is:unread and checks
+// each message in memory. The live backend has its own version that asks the database.
+
 import type { Message } from '../types.ts';
 
 export interface ParsedSearch {

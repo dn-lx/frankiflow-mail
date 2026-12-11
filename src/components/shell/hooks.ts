@@ -1,5 +1,8 @@
 'use client';
 
+// Small data helpers for AppShell: screen size (phone, tablet, desktop), mailboxes
+// and labels, the unread counts, and the saved width of the list.
+
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import type { Folder, Label, Mailbox } from '@/lib/backend/types';

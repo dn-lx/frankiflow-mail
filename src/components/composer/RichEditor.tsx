@@ -1,5 +1,8 @@
 'use client';
 
+// The text box of the writing window, with bold, lists, links and pasted images.
+// Used by ComposerWindow. (Settings has its own, smaller editor.)
+
 import {
   useCallback,
   useEffect,

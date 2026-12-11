@@ -1,3 +1,6 @@
+// Makes the sample attachments of demo mode (a tiny PDF and a drawing) and the
+// temporary links used to open or download them.
+
 import type { AttachmentMeta } from '../types.ts';
 import type { StoredAttachmentData } from './store.ts';
 

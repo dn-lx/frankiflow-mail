@@ -1,5 +1,9 @@
 'use client';
 
+// The /mail/ page. It reads what is open (folder, label, search, conversation) from
+// the address bar and hands that to AppShell. Clicking around changes the address,
+// so reload and the browser's Back button keep working.
+
 import { Suspense, useCallback, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ComposerProvider } from '@/components/composer';

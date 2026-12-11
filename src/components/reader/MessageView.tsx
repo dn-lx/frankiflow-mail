@@ -1,5 +1,9 @@
 'use client';
 
+// One mail inside a conversation: sender, recipients, body, attachments and the
+// translate button. The body is cleaned first (lib/mail/sanitize.ts).
+// Used by ThreadReader.
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import { Avatar, Badge, Button, Icon, IconButton, Menu, useToast } from '@/components/ui';

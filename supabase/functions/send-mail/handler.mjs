@@ -1,3 +1,8 @@
+// The server logic for sending mail. IN USE although it sits under supabase/: the
+// Netlify function netlify/functions/send-mail.mjs runs it against Neon, and the old
+// Supabase function runs it for production. It checks the user, keeps a safety copy,
+// sends through Resend, and can also cancel a scheduled mail.
+
 const BUCKET = "frankiflow-mail-attachments";
 const MAX_FILE = 8 * 1024 * 1024;
 const MAX_TOTAL = 18 * 1024 * 1024;
@@ -19,6 +24,7 @@ const asArray = (value) => Array.isArray(value) ? value.map(String).map(v => v.t
 class HttpError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
 }
+// Reads the request but stops as soon as it is too big.
 async function readJsonBody(req, maxBytes, tooLargeCode) {
   const contentLength = Number(req.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > maxBytes) {
@@ -64,6 +70,7 @@ function checked(result) {
   if (result.error) throw new Error(result.error.message || "Mail storage request failed");
   return result.data;
 }
+// Validates the uploaded files (count, size, encoding) before anything is stored or sent.
 export function decodeAttachments(input) {
   if (input == null) return [];
   if (!Array.isArray(input) || input.length > 14) throw new HttpError("Attach at most 14 files.");
@@ -83,6 +90,7 @@ export function decodeAttachments(input) {
     return { filename, content, contentType, ...(item.contentId ? { contentId: cleanText(item.contentId, 240) } : {}), bytes };
   });
 }
+// Stores our own copy of each sent file.
 async function archiveFiles(client, message, files, { repair = false } = {}) {
   const records = [];
   for (const file of files) {
@@ -97,6 +105,7 @@ async function archiveFiles(client, message, files, { repair = false } = {}) {
   }
   return records;
 }
+// The same input always gives the same id, so repeating a repair does not create duplicates.
 async function deterministicId(value) {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
   hash[6] = (hash[6] & 15) | 80;
@@ -125,6 +134,7 @@ async function downloadFile(url, fetchImpl) {
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
   return bytes;
 }
+// Waits and tries again when Resend says we are asking too often.
 async function providerLookup(operation) {
   for (let attempt = 0; ; attempt++) {
     const result = await operation();
@@ -135,6 +145,7 @@ async function providerLookup(operation) {
     return checked(result);
   }
 }
+// Repair tool: fetches the files of an already sent mail back from Resend and stores them.
 export async function recoverAttachments(client, resend, message, fetchImpl = fetch) {
   if (message.direction !== "outbound") throw new HttpError("Only sent attachments can be recovered from the sending provider.");
   const emailId = message.resend_email_id || message.provider_message_id;
@@ -177,6 +188,7 @@ export async function recoverAttachments(client, resend, message, fetchImpl = fe
     sha256: Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", file.bytes)), n => n.toString(16).padStart(2, "0")).join(""),
   }))) };
 }
+// Builds the request handler. The outside services are passed in, so tests can fake them.
 export function createHandler({ createClient, Resend, env, fetchImpl = fetch, logger = console }) {
   return async (req) => {
     const origin = req.headers.get("Origin");

@@ -1,5 +1,9 @@
 'use client';
 
+// What happens when you archive, delete, snooze, star or label conversations from
+// the list. The screen changes immediately, the change is then saved, and moves
+// offer an Undo button.
+
 import { useCallback, useMemo, useRef } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import { useToast } from '@/components/ui';

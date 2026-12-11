@@ -1,5 +1,9 @@
 'use client';
 
+// The middle column: the list of conversations with its toolbar, selection boxes,
+// filters and "load more". The data comes from useThreadList and the actions from
+// useThreadActions, both set up in AppShell.
+
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button, Checkbox, Dialog, EmptyState, IconButton, Menu, Skeleton, useToast, type IconName, type MenuItem } from '@/components/ui';

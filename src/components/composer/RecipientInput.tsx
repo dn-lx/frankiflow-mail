@@ -1,5 +1,8 @@
 'use client';
 
+// The To, Cc and Bcc fields: typed addresses become small chips, and known contacts
+// are suggested. Used by ComposerWindow.
+
 import {
   useCallback,
   useEffect,

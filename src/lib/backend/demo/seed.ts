@@ -1,3 +1,6 @@
+// The sample data of demo mode: the fake users, mailboxes and mails you see on first
+// start. Edit this file to change what the demo shows. Tests may rely on its content.
+
 import type {
   AttachmentMeta,
   Contact,
@@ -110,6 +113,7 @@ function makeMessage(input: SeedMsgInput): Message {
   };
 }
 
+// Dates are counted back from "now", so the demo mail always looks recent.
 export async function createSeedState(nowMs: number = Date.now()): Promise<DemoState> {
   const demoUserId = 'user-demo-admin';
   const { salt: passwordSalt, hash: passwordHash } = await hashPassword('demo1234');

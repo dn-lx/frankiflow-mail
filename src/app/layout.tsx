@@ -1,3 +1,7 @@
+// The outer frame of every page. It loads the global styles and wraps all pages in
+// AppProvider (who is signed in, settings) and ToastProvider (pop-up messages).
+// See docs/HOW-IT-WORKS.md for the big picture.
+
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { AppProvider } from '@/components/providers/AppProvider';

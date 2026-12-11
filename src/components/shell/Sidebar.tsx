@@ -1,5 +1,8 @@
 'use client';
 
+// The left column: compose button, mailbox switcher, folders with their counts, and
+// labels. Used by AppShell.
+
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type CSSProperties } from 'react';

@@ -1,3 +1,7 @@
+// Chooses where the app gets its data: the live backend (real mail) or the demo
+// backend (fake mail kept in the browser). Screens call getBackend() and never
+// need to know which of the two they got.
+
 import type { MailBackend } from './types.ts';
 
 export type Mode = 'demo' | 'live';

@@ -1,5 +1,8 @@
 'use client';
 
+// The bar above the mail screen, mainly the search box and the chips that show which
+// search terms are active. Used by AppShell.
+
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type Ref } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button, DemoBadge, Icon, IconButton } from '@/components/ui';

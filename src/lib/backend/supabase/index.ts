@@ -1,3 +1,8 @@
+// The LIVE backend. Despite the folder name it talks to Neon (the old name stayed
+// after the move from Supabase). It reads and writes the database directly from the
+// browser, where row level security limits what a user can touch, and calls the
+// Netlify functions for sending and AI. Used through getBackend().
+
 import type { Session } from '@supabase/supabase-js';
 import type {
   AttachmentMeta, Draft, Folder, MailBackend, Mailbox, Message, OutgoingAttachment,
@@ -135,6 +140,7 @@ function byMessageDate(query: MessageQuery, operator: 'lt' | 'gte', date: string
 }
 
 interface SearchToken { key: string; value: string }
+// Splits search text such as `from:anna "two words"` into key and value pairs.
 function searchTokens(search = ''): SearchToken[] {
   return (search.match(/(?:[^\s"]+|"[^"]*")+/g) ?? []).map(raw => {
     const token = raw.replace(/"/g, '');
@@ -153,6 +159,7 @@ function searchProjection(tokens: SearchToken[], labelId?: string): string {
   return selection.join(',');
 }
 
+// Turns each search term into a database filter.
 function applySearch(query: MessageQuery, tokens: SearchToken[], now: string): MessageQuery {
   tokens.forEach((token, index) => {
     const { key, value } = token;
@@ -199,6 +206,7 @@ function matchesRecipients(message: Row, terms: string[]): boolean {
 
 function cursorOf(message: Row): string { return `${string(message.created_at)}|${string(message.id)}`; }
 
+// Paging: the cursor is "time|id" of the last row shown. The id breaks ties between equal times.
 function beforeCursor(query: MessageQuery, cursor?: string): MessageQuery {
   if (!cursor) return query;
   const [stamp, id] = cursor.split('|');
@@ -241,6 +249,8 @@ function encodeBytes(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+// Images pasted into the text are sent as attached files that the HTML points to (cid:),
+// because many mail programs do not show images embedded as data.
 function extractInlineImages(html: string): { html: string; attachments: FilePayload[] } {
   const template = document.createElement('template');
   template.innerHTML = html;
@@ -258,6 +268,7 @@ function extractInlineImages(html: string): { html: string; attachments: FilePay
   return { html: template.innerHTML, attachments };
 }
 
+// Checks the file limits before the request, so the user gets an error without a wasted upload.
 function validateFiles(files: FilePayload[]): void {
   if (files.length > 14) throw new Error('send:failed');
   let total = 0;
@@ -270,6 +281,7 @@ function validateFiles(files: FilePayload[]): void {
   }
 }
 
+// Builds the object that implements MailBackend. Everything below shares its private state.
 export function createSupabaseBackend(): MailBackend {
   const listeners = new Set<() => void>();
   let pollTimer: ReturnType<typeof setInterval> | undefined;
@@ -300,6 +312,8 @@ export function createSupabaseBackend(): MailBackend {
     stopPolling();
   }
 
+  // A correct password is not enough: the person must also be listed as active in the mail
+  // users table. Anyone else is signed out again.
   async function sessionWithAccess(): Promise<{ session: Session; user: UserSession } | null> {
     const data = await checked<{ session: Session | null }>(supabase.auth.getSession());
     const session = data.session;
@@ -364,6 +378,7 @@ export function createSupabaseBackend(): MailBackend {
       .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
   }
 
+  // Adds attachments and labels to raw message rows. Asks in chunks of 100 to keep requests small.
   async function hydrate(messageRows: Row[], mailboxes: Mailbox[]): Promise<Message[]> {
     const attachments = new Map<string, AttachmentMeta[]>();
     const labels = new Map<string, string[]>();
@@ -529,6 +544,7 @@ export function createSupabaseBackend(): MailBackend {
     return deleted.length > 0;
   }
 
+  // Creates or updates one draft row, then makes its stored files match.
   async function saveDraftNow(draft: Draft): Promise<{ id: string }> {
     const auth = await requireSession();
     const mailboxes = await mailboxesFor(auth.user.userId);
@@ -568,6 +584,8 @@ export function createSupabaseBackend(): MailBackend {
     }
   }
 
+  // Sends through /api/send-mail. If anything fails after the request left, the result is
+  // "unconfirmed", never "failed": the mail may be out, and a retry could send it twice.
   async function send(draft: Draft): Promise<SendResult> {
     let requested = false;
     let acceptedMessageId: string | undefined;

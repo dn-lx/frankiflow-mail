@@ -1,5 +1,8 @@
 'use client';
 
+// The whole settings screen: appearance, language, reading options, signatures,
+// templates, labels and account. Used by app/settings/page.tsx.
+
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -86,6 +89,7 @@ function stripHtmlPreview(html: string): string {
   return text.length > 120 ? `${text.slice(0, 117)}…` : text;
 }
 
+// One component for all settings sections; activeSection decides which one is visible.
 export function SettingsView() {
   const { backend, session, settings, setSettings, mode, t, lang, refreshSession } = useApp();
   const toast = useToast();

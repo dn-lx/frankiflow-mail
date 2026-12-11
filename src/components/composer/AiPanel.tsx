@@ -1,5 +1,8 @@
 'use client';
 
+// The AI help box in the writing window: you describe the mail, pick tone, length and
+// language, then insert or replace your text with the suggestion. It never sends.
+
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { AiDraft, AiLength, AiTone } from '@/lib/backend/types';
 import { AI_LANGUAGES, isAbortError } from '@/lib/ai';

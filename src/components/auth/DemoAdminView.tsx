@@ -1,5 +1,8 @@
 'use client';
 
+// The demo-only admin screen: create fake users, give them mailboxes, or reset the
+// demo data. It has no effect on real accounts.
+
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

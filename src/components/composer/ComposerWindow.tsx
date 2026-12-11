@@ -1,5 +1,9 @@
 'use client';
 
+// One writing window: recipients, subject, text, attachments, signature, templates,
+// AI help and "send later". It saves the draft automatically while you type.
+// When you press Send it hands the mail to ComposerProvider.
+
 import {
   useCallback,
   useEffect,
@@ -135,6 +139,7 @@ interface FrameProps {
   children: ReactNode;
 }
 
+// The window around the form: title bar with minimise, expand and close.
 function Frame({
   title,
   view,
@@ -228,6 +233,7 @@ function Frame({
 /* Window: loads what it needs, then renders the form                  */
 /* ------------------------------------------------------------------ */
 
+// Loads what is needed (for example a saved draft) before the form is shown.
 export function ComposerWindow(props: ComposerWindowProps) {
   const { entry, resources, phone, onReloadResources, onView, onClosed } = props;
   const { backend, t, lang } = useApp();
@@ -323,6 +329,7 @@ type ConfirmState =
   | { kind: 'closeUnsaved' }
   | { kind: 'warn'; warnings: string[]; scheduledAt?: string };
 
+// The form itself with all its state: typing, autosave, files, AI and sending.
 function ComposerForm({
   entry,
   resources,

@@ -1,5 +1,9 @@
 'use client';
 
+// Fetches the conversations for the open folder or search, loads further pages, and
+// refreshes when the backend reports a change. It can also hide or change rows at once,
+// before the server has confirmed an action.
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/providers/AppProvider';
 import type { Folder, ThreadSummary } from '@/lib/backend/types';
