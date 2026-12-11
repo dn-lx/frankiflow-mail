@@ -25,8 +25,6 @@ import { ShortcutsSection } from "./shortcuts-section";
 import { SettingsHeader } from "./settings-header";
 import { LeaveDialog } from "./leave-dialog";
 
-export { evaluatePasswordStrength };
-
 // One component for all settings sections; activeSection decides which one is visible.
 export function SettingsView() {
   const {

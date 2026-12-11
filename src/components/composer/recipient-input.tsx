@@ -1,7 +1,7 @@
 'use client';
 
 // The To, Cc and Bcc fields: typed addresses become small chips, and known contacts
-// are suggested. Used by ComposerWindow.
+// are suggested. Used by composer-fields.tsx.
 
 import {
   useCallback,
@@ -29,8 +29,6 @@ import { Icon } from '../ui/icon';
 import { newRecipientId, toRecipients } from './recipients.ts';
 import type { Recipient } from './types';
 import styles from './composer.module.css';
-
-export { newRecipientId, toRecipients };
 
 export interface RecipientInputHandle {
   /** Turns any typed text into chips and returns the resulting list. */

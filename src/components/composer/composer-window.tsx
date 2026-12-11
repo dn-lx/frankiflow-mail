@@ -2,7 +2,7 @@
 
 // One writing window: recipients, subject, text, attachments, signature, templates,
 // AI help and "send later". It saves the draft automatically while you type.
-// When you press Send it hands the mail to ComposerProvider.
+// When you press Send it hands the mail to composer-provider.tsx.
 
 import { useEffect, useState } from 'react';
 import type { Mailbox, Message, Signature, Template } from '@/lib/backend/types';
@@ -12,17 +12,12 @@ import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
 import { Skeleton } from '../ui/skeleton';
 import { htmlKit } from './html';
-import { MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES } from './limits.ts';
 import { buildSnapshot, loadDraftMessage } from './snapshot';
 import type { ComposerSnapshot, SendRequest, WindowEntry, WindowView } from './types';
 import styles from './composer.module.css';
 import './strings';
 import { ComposerForm } from './composer-form';
 import { Frame } from './composer-frame';
-
-export { formatSize } from './composer-helpers';
-
-export { MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES };
 
 export interface Resources {
   status: 'idle' | 'loading' | 'ready' | 'error';
