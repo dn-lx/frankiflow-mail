@@ -522,16 +522,17 @@ Paths start at `src/` unless they begin with `netlify/`, `supabase/` or `neon/`.
 | The left sidebar | `components/shell/sidebar.tsx` |
 | The search box | `components/shell/top-bar.tsx` |
 | What search words like `is:unread` do | `lib/mail/search.ts`, `lib/backend/supabase/message-query.ts`, `lib/backend/demo/search.ts` |
-| Keyboard shortcuts | `components/shell/app-shell.tsx`, `components/reader/thread-reader.tsx`, list of them in `shell/shortcut-help.tsx` |
+| Keyboard shortcuts | `components/shell/app-shell.tsx`, `components/reader/use-reader-shortcuts.ts`, list of them in `shell/shortcut-help.tsx` |
 | How the mail list looks | `components/list/thread-list.tsx`, `thread-row.tsx` |
 | Archive, delete, snooze from the list | `components/list/use-thread-actions.ts` |
-| The buttons above an open mail | `components/reader/thread-reader.tsx` |
+| The buttons above an open mail | `components/reader/reader-toolbar.tsx`; what they do is in `use-reader-actions.ts`, their menus in `use-reader-menus.ts` |
 | How one mail is shown | `components/reader/message-view.tsx` |
-| The writing window | `components/composer/composer-form.tsx` (the form), `composer-frame.tsx` (the window around it), `composer-window.tsx` (opens it) |
+| The writing window | `components/composer/composer-form.tsx` (what you see), `use-composer-form.ts` (its logic), `composer-fields.tsx` (To and Subject), `composer-footer.tsx` (Send bar) |
+| Sending, saving drafts, attaching files | `components/composer/use-send-actions.ts`, `use-draft-autosave.ts`, `use-composer-files.ts` |
 | Undo send, "Sent" messages | `components/composer/composer-provider.tsx` |
 | The text editor buttons | `components/composer/rich-editor.tsx` |
-| The settings page | `components/settings/settings-view.tsx`; the list of sections is in `sections.ts` |
-| How data is read or saved | `lib/backend/supabase/index.ts` and `lib/backend/demo/index.ts`; their helpers sit in the same two folders |
+| The settings page | `components/settings/settings-view.tsx`; one `*-section.tsx` file per section; the list of sections is in `sections.ts` |
+| How data is read or saved | `lib/backend/supabase/` (live) and `lib/backend/demo/` (demo). `index.ts` puts the parts together; `message-methods.ts`, `preference-methods.ts` and the other files do the work |
 | How database columns are named in code | `lib/backend/supabase/map.ts` |
 | Fake demo mails | `lib/backend/demo/seed.ts` |
 | What happens on sending | `supabase/functions/send-mail/handler.mjs` |
