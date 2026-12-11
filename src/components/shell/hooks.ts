@@ -4,7 +4,7 @@
 // and labels, the unread counts, and the saved width of the list.
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useApp } from '@/components/providers/AppProvider';
+import { useApp } from '@/components/providers/app-provider';
 import type { Folder, Label, Mailbox } from '@/lib/backend/types';
 
 export type Layout = 'phone' | 'tablet' | 'desktop';

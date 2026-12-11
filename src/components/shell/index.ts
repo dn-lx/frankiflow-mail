@@ -1,8 +1,8 @@
-export { AppShell, type AppShellProps } from './AppShell';
-export { Sidebar, type SidebarProps } from './Sidebar';
-export { TopBar, type TopBarProps } from './TopBar';
-export { ShortcutHelp } from './ShortcutHelp';
-export { ShellSkeleton } from './ShellSkeleton';
+export { AppShell, type AppShellProps } from './app-shell';
+export { Sidebar, type SidebarProps } from './sidebar';
+export { TopBar, type TopBarProps } from './top-bar';
+export { ShortcutHelp } from './shortcut-help';
+export { ShellSkeleton } from './shell-skeleton';
 export {
   parseView,
   viewHref,

@@ -4,9 +4,9 @@
 
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { AppProvider } from '@/components/providers/AppProvider';
-import { AppToastBridge } from '@/components/providers/AppToastBridge';
-import { ToastProvider } from '@/components/ui/Toast';
+import { AppProvider } from '@/components/providers/app-provider';
+import { AppToastBridge } from '@/components/providers/app-toast-bridge';
+import { ToastProvider } from '@/components/ui/toast';
 import './globals.css';
 
 export const metadata: Metadata = {

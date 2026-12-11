@@ -5,8 +5,8 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp } from '@/components/providers/AppProvider';
-import { Spinner } from '@/components/ui/Spinner';
+import { useApp } from '@/components/providers/app-provider';
+import { Spinner } from '@/components/ui/spinner';
 
 export default function HomePage() {
   const { session, t } = useApp();
