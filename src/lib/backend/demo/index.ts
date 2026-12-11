@@ -5,7 +5,6 @@
 import type {
   AiDraft,
   AiGenerateRequest,
-  AiTone,
   AiTranslateRequest,
   AiTranslation,
   AttachmentMeta,
@@ -18,8 +17,6 @@ import type {
   Mailbox,
   Message,
   MessagePatch,
-  OutgoingAttachment,
-  Priority,
   SendResult,
   Settings,
   Signature,
@@ -28,12 +25,7 @@ import type {
   ThreadSummary,
   UserSession,
 } from '../types.ts';
-import {
-  bytesToBase64,
-  clearAttachmentUrlCache,
-  createAttachmentUrl,
-  revokeAttachmentUrl,
-} from './attachments.ts';
+import { clearAttachmentUrlCache, createAttachmentUrl } from './attachments.ts';
 import { abortableDelay, throwIfAborted } from '../../ai.ts';
 import { validateGenerate, validateTranslate } from '../ai-validate.ts';
 import { matchesSearch, parseSearch } from './search.ts';
@@ -51,8 +43,13 @@ import {
   type DemoState,
   type DemoUserRecord,
 } from './store.ts';
+import { deliverToLocalMailboxes } from './delivery.ts';
+import { escapeHtml, messageTimestamp, highestPriority, compareThreadsDesc, buildPreview } from './message-helpers.ts';
+import { pruneUnusedCustomAttachments, prepareAttachments, applyPreparedAttachments } from './outgoing-attachments.ts';
+import { demoDraft } from './ai-drafts.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /** Scheduled sends must be at least this far ahead (same as the live backend). */
 const MIN_SCHEDULE_LEAD_MS = 60_000;
 
@@ -63,235 +60,6 @@ const ALLOWED_MOVE_FOLDERS = new Set<Message['folder']>([
   'trash',
   'snoozed',
 ]);
-
-const PRIORITY_RANK: Record<Priority, number> = {
-  low: 0,
-  normal: 1,
-  high: 2,
-};
-
-function messageTimestamp(m: Message): string {
-  return m.sentAt ?? m.receivedAt ?? m.createdAt;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function stripHtml(html: string): string {
-  return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
-function buildPreview(text: string, html: string): string {
-  const src = (text || stripHtml(html)).replace(/\s+/g, ' ').trim();
-  return src.length > 130 ? `${src.slice(0, 127)}...` : src;
-}
-
-function isOutgoingAttachment(
-  att: OutgoingAttachment | AttachmentMeta
-): att is OutgoingAttachment {
-  return 'data' in att;
-}
-
-type PreparedAttachment =
-  | {
-      kind: 'new';
-      id: string;
-      filename: string;
-      contentType: string;
-      size: number;
-      base64: string;
-    }
-  | {
-      kind: 'existing';
-      meta: AttachmentMeta;
-    };
-
-async function prepareAttachments(
-  items: (OutgoingAttachment | AttachmentMeta)[]
-): Promise<PreparedAttachment[]> {
-  const prepared: PreparedAttachment[] = [];
-  for (const item of items) {
-    if (isOutgoingAttachment(item)) {
-      const buffer = await item.data.arrayBuffer();
-      prepared.push({
-        kind: 'new',
-        id: generateId(),
-        filename: item.filename,
-        contentType: item.contentType || 'application/octet-stream',
-        size: item.size,
-        base64: bytesToBase64(new Uint8Array(buffer)),
-      });
-    } else {
-      prepared.push({ kind: 'existing', meta: item });
-    }
-  }
-  return prepared;
-}
-
-function applyPreparedAttachments(
-  state: DemoState,
-  messageId: string,
-  prepared: PreparedAttachment[]
-): AttachmentMeta[] {
-  return prepared.map((item) => {
-    if (item.kind === 'new') {
-      state.customAttachments[item.id] = {
-        contentType: item.contentType,
-        base64: item.base64,
-      };
-      return {
-        id: item.id,
-        messageId,
-        filename: item.filename,
-        contentType: item.contentType,
-        size: item.size,
-      };
-    }
-    return {
-      ...item.meta,
-      messageId,
-    };
-  });
-}
-
-function pruneUnusedCustomAttachments(
-  state: DemoState,
-  candidateIds: Iterable<string>
-): void {
-  const stillReferenced = new Set<string>();
-  for (const msg of state.messages) {
-    for (const att of msg.attachments) {
-      stillReferenced.add(att.id);
-    }
-  }
-  for (const id of candidateIds) {
-    if (!stillReferenced.has(id)) {
-      delete state.customAttachments[id];
-      revokeAttachmentUrl(id);
-    }
-  }
-}
-
-function highestPriority(messages: Message[]): Priority {
-  let best: Priority = 'low';
-  for (const m of messages) {
-    if (PRIORITY_RANK[m.priority] > PRIORITY_RANK[best]) {
-      best = m.priority;
-    }
-  }
-  return best;
-}
-
-function cloneAttachmentsForCopy(
-  attachments: AttachmentMeta[],
-  newMessageId: string
-): AttachmentMeta[] {
-  return attachments.map((att) => ({
-    ...att,
-    messageId: newMessageId,
-  }));
-}
-
-function compareThreadsDesc(a: ThreadSummary, b: ThreadSummary): number {
-  if (a.lastMessageAt !== b.lastMessageAt) {
-    return a.lastMessageAt > b.lastMessageAt ? -1 : 1;
-  }
-  if (a.id !== b.id) {
-    return a.id > b.id ? -1 : 1;
-  }
-  return 0;
-}
-
-// Fake delivery: if a recipient is a demo mailbox, a copy appears in its inbox.
-function deliverToLocalMailboxes(
-  state: DemoState,
-  outbound: Message,
-  nowIso: string
-): void {
-  const recipients = new Set(
-    [...outbound.to, ...outbound.cc, ...outbound.bcc].map((a) =>
-      a.trim().toLowerCase()
-    )
-  );
-  for (const mb of state.mailboxes) {
-    if (!recipients.has(mb.address.toLowerCase())) continue;
-    const copyId = generateId();
-    const copy: Message = {
-      id: copyId,
-      threadId: outbound.threadId,
-      mailboxId: mb.id,
-      direction: 'inbound',
-      folder: 'inbox',
-      from: { ...outbound.from },
-      to: [...outbound.to],
-      cc: [...outbound.cc],
-      bcc: [],
-      replyTo: outbound.replyTo,
-      subject: outbound.subject,
-      textBody: outbound.textBody,
-      htmlBody: outbound.htmlBody,
-      preview: outbound.preview,
-      isRead: false,
-      isStarred: false,
-      isPinned: false,
-      priority: outbound.priority,
-      hasAttachments: outbound.attachments.length > 0,
-      attachments: cloneAttachmentsForCopy(outbound.attachments, copyId),
-      labelIds: [],
-      receivedAt: nowIso,
-      inReplyTo: outbound.inReplyTo,
-      references: outbound.references,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-    state.messages.push(copy);
-  }
-}
-
-const AI_TONE_TEXT: Record<AiTone, { en: string; de: string }> = {
-  neutral: { en: 'Here is a short summary of the request', de: 'Hier eine kurze Zusammenfassung des Anliegens' },
-  formal: { en: 'Please allow us to address the following matter', de: 'Gestatten Sie uns, auf folgendes Anliegen einzugehen' },
-  friendly: { en: 'Thanks so much for getting in touch', de: 'Vielen Dank, dass du dich meldest' },
-  concise: { en: 'In brief', de: 'Kurz gesagt' },
-};
-
-/** Deterministic demo draft: greeting, 1–3 paragraphs that restate the prompt, sign-off. */
-function demoDraft(req: AiGenerateRequest): AiDraft {
-  const de = req.language === 'de';
-  const prompt = req.prompt.replace(/\s+/g, ' ').trim();
-  const subject = req.reply
-    ? `Re: ${req.reply.subject.replace(/^\s*((re|aw|antw)\s*:\s*)+/i, '').trim()}`
-    : (prompt.charAt(0).toUpperCase() + prompt.slice(1)).slice(0, 60);
-  const greeting =
-    req.tone === 'formal'
-      ? de ? 'Sehr geehrte Damen und Herren,' : 'Dear Sir or Madam,'
-      : req.tone === 'friendly'
-        ? de ? 'Hallo,' : 'Hi,'
-        : de ? 'Guten Tag,' : 'Hello,';
-  const signOff =
-    req.tone === 'formal'
-      ? de ? 'Mit freundlichen Grüßen' : 'Yours sincerely'
-      : req.tone === 'friendly'
-        ? de ? 'Viele Grüße' : 'Best wishes'
-        : de ? 'Beste Grüße' : 'Kind regards';
-  const lead = AI_TONE_TEXT[req.tone][de ? 'de' : 'en'];
-  const paragraphs = [
-    `${lead}: ${prompt}`,
-    de
-      ? 'Wir kümmern uns darum und melden uns mit allen Details.'
-      : 'We will take care of it and get back to you with all the details.',
-    de
-      ? 'Falls du noch Fragen hast, antworte einfach auf diese E-Mail.'
-      : 'If you have any questions, simply reply to this email.',
-  ].slice(0, req.length === 'short' ? 1 : req.length === 'medium' ? 2 : 3);
-  return { subject, text: [greeting, ...paragraphs, signOff].join('\n\n') };
-}
 
 // Builds the demo implementation of MailBackend. Tests pass their own storage in.
 export function createDemoBackend(storage?: Storage): MailBackend {
