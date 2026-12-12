@@ -154,7 +154,7 @@ flowchart TD
 Two names are confusing. Read this twice.
 
 - **`src/lib/backend/supabase/` talks to Neon, not Supabase.** The app moved to Neon but the folder kept its old name.
-- **`supabase/functions/send-mail/handler.mjs` and `supabase/functions/ai-mail/handler.mjs` are still in use.** The Netlify functions load them. They hold the real logic for sending and for AI. The other files in `supabase/` serve the old Supabase production setup.
+- **`supabase/functions/send-mail/handler.mjs` and `supabase/functions/ai-mail/handler.mjs` are still in use.** The Netlify functions load them. They hold the real logic for sending and for AI, together with the files next to them (`attachments.mjs`, `request.mjs`, `prompts.mjs`). The other files in `supabase/` serve the old Supabase production setup.
 
 ## 5. The most important idea: one contract, two backends
 
@@ -506,7 +506,7 @@ Ask your agent to keep these. They look like extra work, but each one prevents a
 | Remote images are blocked until you allow them. | They tell the sender you opened the mail. | same files |
 | Never resend automatically. | Avoids sending a mail twice. | `composer/use-send-queue.ts`, both send files |
 | Incoming webhooks need a valid signature. | Otherwise anyone could fake a mail. | `netlify/lib/receive-mail.mjs` |
-| Text given to the AI is marked as data. | A mail could try to give the AI orders. | `ai-mail/handler.mjs` |
+| Text given to the AI is marked as data. | A mail could try to give the AI orders. | `ai-mail/prompts.mjs` |
 
 The secret and setting names the server uses (names only): `NEON_AUTH_URL`, `NEXT_PUBLIC_NEON_DATA_API_URL`, `DATABASE_URL`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL` (optional).
 
@@ -537,7 +537,7 @@ Paths start at `src/` unless they begin with `netlify/`, `supabase/` or `neon/`.
 | Fake demo mails | `lib/backend/demo/seed-messages-*.ts`; mailboxes, labels, signatures, templates and contacts in `seed-directory.ts` |
 | What happens on sending | `supabase/functions/send-mail/handler.mjs` |
 | What happens on receiving | `netlify/lib/receive-mail.mjs` |
-| What the AI is told to do | `supabase/functions/ai-mail/handler.mjs` |
+| What the AI is told to do | `supabase/functions/ai-mail/prompts.mjs` |
 | Who may see or change data | `neon/access.sql` (be very careful) |
 | Buttons, dialogs, menus used everywhere | `components/ui/` |
 
