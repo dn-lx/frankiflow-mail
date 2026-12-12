@@ -502,9 +502,9 @@ Ask your agent to keep these. They look like extra work, but each one prevents a
 |---|---|---|
 | The database decides who sees what (RLS). | Browser code can be changed by anyone. The database cannot. | `neon/access.sql` |
 | Secret keys stay in Netlify settings. Never in a file. | A key in the code can be stolen. The build also fails. | Netlify variables |
-| Mail HTML is cleaned and shown in a locked box. | A received mail could contain harmful code. | `lib/mail/sanitize.ts`, `reader/safe-html-frame.tsx` |
+| Mail HTML is cleaned and shown in a locked box. | A received mail could contain harmful code. | `lib/mail/sanitize*.ts`, `reader/safe-html-frame.tsx` |
 | Remote images are blocked until you allow them. | They tell the sender you opened the mail. | same files |
-| Never resend automatically. | Avoids sending a mail twice. | `composer-provider.tsx`, both send files |
+| Never resend automatically. | Avoids sending a mail twice. | `composer/use-send-queue.ts`, both send files |
 | Incoming webhooks need a valid signature. | Otherwise anyone could fake a mail. | `netlify/lib/receive-mail.mjs` |
 | Text given to the AI is marked as data. | A mail could try to give the AI orders. | `ai-mail/handler.mjs` |
 
@@ -517,24 +517,24 @@ Paths start at `src/` unless they begin with `netlify/`, `supabase/` or `neon/`.
 | I want to change... | Open this |
 |---|---|
 | Colours, fonts, spacing | `styles/tokens.css` (read `DESIGN.md` first) |
-| Any text on screen (German or English) | the `strings.ts` file in that component folder; shared text in `lib/i18n.ts` |
+| Any text on screen (German or English) | the `strings.ts` file in that component folder (settings: `components/settings/strings-*.ts`); shared text in `lib/i18n.ts` |
 | The sign-in page | `components/auth/login-view.tsx` |
 | The left sidebar | `components/shell/sidebar.tsx` |
 | The search box | `components/shell/top-bar.tsx` |
 | What search words like `is:unread` do | `lib/mail/search.ts`, `lib/backend/supabase/message-query.ts`, `lib/backend/demo/search.ts` |
-| Keyboard shortcuts | `components/shell/app-shell.tsx`, `components/reader/use-reader-shortcuts.ts`, list of them in `shell/shortcut-help.tsx` |
-| How the mail list looks | `components/list/thread-list.tsx`, `thread-row.tsx` |
-| Archive, delete, snooze from the list | `components/list/use-thread-actions.ts` |
+| Keyboard shortcuts | `components/shell/use-shell-shortcuts.ts`, `shell/shortcut-actions.ts`, `components/reader/use-reader-shortcuts.ts`, list of them in `shell/shortcut-help.tsx` |
+| How the mail list looks | `components/list/thread-list.tsx`, `thread-list-header.tsx`, `thread-list-body.tsx`, `thread-row.tsx` |
+| Archive, delete, snooze from the list | `components/list/use-thread-actions.ts`, which puts together `use-move-actions.ts`, `use-flag-actions.ts`, `use-label-action.ts`, `use-removal-actions.ts` |
 | The buttons above an open mail | `components/reader/reader-toolbar.tsx`; what they do is in `use-reader-actions.ts`, their menus in `use-reader-menus.ts` |
 | How one mail is shown | `components/reader/message-view.tsx` |
 | The writing window | `components/composer/composer-form.tsx` (what you see), `use-composer-form.ts` (its logic), `composer-fields.tsx` (To and Subject), `composer-footer.tsx` (Send bar) |
 | Sending, saving drafts, attaching files | `components/composer/use-send-actions.ts`, `use-draft-autosave.ts`, `use-composer-files.ts` |
-| Undo send, "Sent" messages | `components/composer/composer-provider.tsx` |
-| The text editor buttons | `components/composer/rich-editor.tsx` |
+| Undo send, "Sent" messages | `components/composer/use-send-queue.ts` |
+| The text editor buttons | `components/composer/editor-tools.ts`, `editor-toolbar.tsx` |
 | The settings page | `components/settings/settings-view.tsx`; one `*-section.tsx` file per section; the list of sections is in `sections.ts` |
 | How data is read or saved | `lib/backend/supabase/` (live) and `lib/backend/demo/` (demo). `index.ts` puts the parts together; `message-methods.ts`, `preference-methods.ts` and the other files do the work |
 | How database columns are named in code | `lib/backend/supabase/map.ts` |
-| Fake demo mails | `lib/backend/demo/seed.ts` |
+| Fake demo mails | `lib/backend/demo/seed-messages-*.ts`; mailboxes, labels, signatures, templates and contacts in `seed-directory.ts` |
 | What happens on sending | `supabase/functions/send-mail/handler.mjs` |
 | What happens on receiving | `netlify/lib/receive-mail.mjs` |
 | What the AI is told to do | `supabase/functions/ai-mail/handler.mjs` |

@@ -4,7 +4,7 @@
 import { Button, EmptyState, Select, Skeleton, Switch } from "@/components/ui";
 import { RichEditor } from "./rich-editor";
 import "./strings";
-import styles from "./settings-view.module.css";
+import styles from "./settings-styles";
 import type { TranslateVars } from "../../lib/i18n";
 import type { Mailbox } from "../../lib/backend/types";
 import type { Dispatch, SetStateAction } from "react";

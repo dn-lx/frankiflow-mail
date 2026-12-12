@@ -1,0 +1,118 @@
+/* Sidebar frame: static column or drawer, compose button and mailbox switcher. */
+
+/* ---------- Sidebar (static on desktop, drawer below 1100px) ---------- */
+.sidebarWrap {
+  flex: none;
+  width: var(--sidebar-width);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.drawer {
+  position: fixed;
+  z-index: var(--z-overlay);
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(300px, 86vw);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-right: 0;
+  box-shadow: var(--shadow-lg);
+  transform: translateX(-100%);
+  visibility: hidden;
+  /* Leaving: quicker, accelerating out. */
+  transition:
+    transform var(--duration-base) ease-in,
+    visibility 0s linear var(--duration-base);
+}
+
+.drawer .sidebar {
+  padding-top: calc(var(--space-4) + env(safe-area-inset-top));
+  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
+}
+
+.drawerOpen {
+  transform: none;
+  visibility: visible;
+  /* Entering: drawer duration, decelerating in. */
+  transition:
+    transform var(--duration-slow) var(--ease),
+    visibility 0s;
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay) - 1);
+  background: var(--color-overlay);
+  animation: shellFadeIn var(--duration-slow) var(--ease);
+}
+
+@keyframes shellFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 100%;
+  padding: var(--space-4) var(--space-3);
+}
+
+.sidebarTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.compose {
+  flex: 1;
+  min-width: 0;
+  min-height: calc(var(--control-height) + var(--space-1));
+}
+
+.mailboxSelect {
+  padding: 0 var(--space-1);
+}
+
+/* Long mailbox names end with an ellipsis well before the chevron. */
+.mailboxSelect select {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-right: 40px;
+}
+
+.singleMailbox {
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metaError {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-danger-subtle);
+  font-size: var(--font-size-sm);
+}
+
+/* Touch layouts have no keyboard to speak of. */
+@media (pointer: coarse) {
+  .compose {
+    min-height: 44px;
+  }
+}

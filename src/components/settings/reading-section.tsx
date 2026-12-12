@@ -3,7 +3,7 @@
 // Settings: how mail is read.
 import { Select, Switch } from "@/components/ui";
 import "./strings";
-import styles from "./settings-view.module.css";
+import styles from "./settings-styles";
 import type { TranslateVars } from "../../lib/i18n";
 import type { Settings } from "../../lib/backend/types";
 

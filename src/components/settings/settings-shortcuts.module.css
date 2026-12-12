@@ -1,0 +1,43 @@
+/* The keyboard shortcut list. Used through settings-styles.ts. */
+
+/* Keyboard shortcuts */
+.shortcutList {
+  display: flex;
+  flex-direction: column;
+}
+
+.shortcutRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.shortcutRow:last-child {
+  border-bottom: 0;
+}
+
+.shortcutDesc {
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.shortcutKeys {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.kbdGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.kbdSep {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}

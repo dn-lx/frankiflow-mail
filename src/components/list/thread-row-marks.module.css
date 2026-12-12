@@ -1,0 +1,146 @@
+/* Small markers inside a thread row: dot, counter, flags, label chips and star colour. */
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* Message counter: small outlined pill, readable on every row tint. */
+.count {
+  flex: none;
+  min-width: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.draft {
+  flex: none;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-danger);
+}
+
+.priority {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+}
+
+.pin {
+  flex: none;
+  color: var(--color-accent-text);
+}
+
+.clip {
+  flex: none;
+  margin-left: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.inlineLabels {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 60%;
+  overflow: hidden;
+}
+
+/* Label chips shrink with the row; the name ends with an ellipsis instead of overflowing. */
+.labelChip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.chipText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.when {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-warning);
+}
+
+.chip {
+  flex: 0 1 auto;
+  max-width: 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.star {
+  color: var(--color-text-muted);
+}
+
+.star[aria-pressed="true"],
+.starOn {
+  color: var(--color-warning);
+  background: transparent;
+}
+
+/* Phones: labels become colour dots (the label colour); the name stays as accessible text and title. */
+@media (max-width: 599px) {
+  .inlineLabels {
+    max-width: none;
+    flex: none;
+  }
+
+  .labelChip {
+    flex: none;
+    gap: 0;
+    padding: 2px;
+    min-height: 0;
+    background: transparent;
+  }
+
+  .labelChip > [aria-hidden="true"] {
+    width: 10px;
+    height: 10px;
+  }
+
+  .chipText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (forced-colors: active) {
+  .dot {
+    background: CanvasText;
+  }
+
+  .count {
+    border: 1px solid CanvasText;
+  }
+}

@@ -2,7 +2,7 @@
 
 // Settings: the list of keyboard shortcuts.
 import "./strings";
-import styles from "./settings-view.module.css";
+import styles from "./settings-styles";
 import { SHORTCUTS_LIST } from "./sections";
 import type { TranslateVars } from "../../lib/i18n";
 

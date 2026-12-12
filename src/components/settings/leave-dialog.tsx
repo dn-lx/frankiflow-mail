@@ -3,7 +3,7 @@
 // Asks before leaving the settings screen with unsaved changes.
 import { Button, Dialog } from "@/components/ui";
 import "./strings";
-import styles from "./settings-view.module.css";
+import styles from "./settings-styles";
 import type { Dispatch, SetStateAction, RefObject } from "react";
 import type { TranslateVars } from "../../lib/i18n";
 import { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";

@@ -1,0 +1,104 @@
+/* The From, To and Subject rows. The 1023px breakpoint must match composer-provider.tsx. */
+
+/* Fields */
+.fields {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-3);
+}
+
+/* Every field row: subtle bottom divider; it turns into a 2px accent line while focused. */
+.recipientRow,
+.fields > .fieldRow {
+  border-bottom: 1px solid var(--color-border);
+  transition:
+    box-shadow var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease);
+}
+
+.recipientRow:focus-within,
+.fields > .fieldRow:focus-within {
+  border-bottom-color: var(--focus-ring-color);
+  box-shadow: 0 1px 0 var(--focus-ring-color);
+}
+
+.fieldRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.fieldLabel {
+  flex: none;
+  align-self: center;
+  width: 56px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.fromWrap {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) 0;
+}
+
+/* Long "Name <address>" values end with an ellipsis before the chevron. */
+.fromWrap select {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subjectInput,
+.chipInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+}
+
+.subjectInput::placeholder,
+.chipInput::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+/* The row underline is the focus indicator for these borderless inputs. */
+.subjectInput:focus,
+.subjectInput:focus-visible,
+.chipInput:focus,
+.chipInput:focus-visible {
+  outline: none;
+}
+
+.chipInput {
+  flex: 1 1 60px;
+  min-width: 60px;
+  min-height: 30px;
+}
+
+@media (max-width: 639px) {
+  .fields {
+    padding: 0 var(--space-4);
+  }
+
+  .fieldLabel {
+    width: 40px;
+  }
+}
+
+@media (forced-colors: active) {
+  .recipientRow:focus-within,
+  .fields > .fieldRow:focus-within {
+    border-bottom: 2px solid Highlight;
+  }
+}

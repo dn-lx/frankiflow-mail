@@ -1,0 +1,204 @@
+/* Sender, date, reply buttons and the recipient toggle of an open message. */
+
+.header {
+  padding: var(--row-pad-y) var(--row-pad-x);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.headerTop {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.avatarWrap {
+  flex: 0 0 auto;
+  padding-top: 2px;
+}
+
+.headerContent {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.headerFirstRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.senderCollapseButton {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  column-gap: var(--space-2);
+  row-gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  line-height: var(--line-height-tight);
+}
+
+.senderLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  row-gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: var(--line-height-tight);
+}
+
+.senderName {
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--duration-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .senderCollapseButton:hover .senderName {
+    color: var(--color-accent-text);
+  }
+}
+
+.senderAddress {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  /* Optically centre the date and actions on the sender line. */
+  margin-top: calc(-1 * var(--space-1));
+}
+
+.dateBlock {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.phoneDateLine {
+  display: none;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+}
+
+.recipientLine {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.recipientToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: 24px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-1);
+  margin-left: calc(-1 * var(--space-1));
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.recipientToggle > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipientToggle svg {
+  flex: 0 0 auto;
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+.recipientToggle:active {
+  background: var(--color-accent-subtle);
+}
+
+@media (hover: hover) {
+  .recipientToggle:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+
+  .recipientToggle:active {
+    background: var(--color-accent-subtle);
+  }
+}
+
+.recipientToggle[aria-expanded="true"] {
+  color: var(--color-text);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 900px) {
+  .dateBlock {
+    display: none;
+  }
+
+  .phoneDateLine {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: var(--line-height-tight);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 599px) {
+  .header {
+    padding: var(--space-3);
+  }
+
+  .headerActions {
+    display: none;
+  }
+}
+
+/* Touch: every control in the message reaches 44 px. */
+@media (pointer: coarse) {
+  .senderCollapseButton,
+  .recipientToggle {
+    min-height: 44px;
+  }
+}

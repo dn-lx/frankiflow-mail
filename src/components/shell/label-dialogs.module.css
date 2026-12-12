@@ -1,0 +1,63 @@
+/* Create / edit label dialog: form and colour swatches. */
+
+/* ---------- Label dialog ---------- */
+.labelForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.colorField {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.colorLegend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.swatch {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+
+.swatchInput {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.swatchDot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
+.swatchInput:checked + .swatchDot {
+  box-shadow:
+    0 0 0 3px var(--color-surface),
+    0 0 0 5px var(--color-text);
+}
+
+.swatchInput:focus-visible + .swatchDot {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 6px;
+}

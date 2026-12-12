@@ -3,7 +3,7 @@
 // The small buttons that reveal the Cc and Bcc fields.
 import { type RecipientInputHandle } from "./recipient-input";
 import type { ComposeAttachment, Recipient } from "./types";
-import styles from "./composer.module.css";
+import styles from "./recipient-input.module.css";
 import type { TranslateVars } from "../../lib/i18n";
 import type { Dispatch, SetStateAction, RefObject } from "react";
 

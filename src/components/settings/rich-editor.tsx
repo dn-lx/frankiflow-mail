@@ -16,7 +16,7 @@ import type { IconName } from "@/components/ui/icon";
 import buttonStyles from "@/components/ui/button.module.css";
 import { SAFE_LINK_RE, sanitizeEditorHtml } from "./sanitize";
 import "./strings";
-import styles from "./settings-view.module.css";
+import styles from "./settings-styles";
 
 export { sanitizeEditorHtml };
 

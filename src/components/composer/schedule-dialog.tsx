@@ -5,7 +5,7 @@ import { formatFullDate } from "@/lib/i18n";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { TextField } from "../ui/text-field";
-import styles from "./composer.module.css";
+import styles from "./composer-dialogs.module.css";
 import { toLocalInput } from "./composer-helpers";
 import type { Dispatch, SetStateAction } from "react";
 import type { TranslateVars, Lang } from "../../lib/i18n";

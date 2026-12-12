@@ -10,9 +10,12 @@ import { formatListTime, type Lang } from '@/lib/i18n';
 import { hidesStar, isDeleteForever, primaryActionFor, type BackendMode } from './logic';
 import { buildSnoozeOptions, CustomSnoozeDialog, SnoozeMenu } from './snooze-menu';
 import type { ThreadExtras } from './use-thread-list';
-import styles from './thread-list.module.css';
+import rowStyles from './thread-row.module.css';
+import markStyles from './thread-row-marks.module.css';
 
 export { primaryActionFor } from './logic';
+
+const styles = { ...rowStyles, ...markStyles };
 
 export interface RowCallbacks {
   open: (thread: ThreadSummary, e: MouseEvent | KeyboardEvent) => void;

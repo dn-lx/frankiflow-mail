@@ -5,7 +5,7 @@ import { type ReactNode } from "react";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuItem } from "../ui/menu";
-import styles from "./composer.module.css";
+import styles from "./composer-footer.module.css";
 import { ConfirmState } from "./composer-form-types";
 import type { TranslateVars } from "../../lib/i18n";
 import type {

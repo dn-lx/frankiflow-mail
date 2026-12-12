@@ -1,0 +1,206 @@
+/* Top bar: search field, filter chips and actions. Used by TopBar. */
+
+.searchArea {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 760px;
+}
+
+/* Search follows density: 40 px comfortable, 36 px compact, 44 px on touch. */
+.searchForm {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--control-height) + var(--space-1));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.searchForm:hover {
+  border-color: var(--color-border-strong);
+}
+
+.searchForm:focus-within {
+  border-color: var(--focus-ring-color);
+  box-shadow: 0 0 0 1px var(--focus-ring-color);
+}
+
+.searchIcon {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--color-text-muted);
+  pointer-events: none;
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.searchForm:focus-within .searchIcon {
+  color: var(--color-accent-text);
+}
+
+.searchInput {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--control-height) + 2px);
+  padding: 0 var(--space-2) 0 40px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 16px; /* avoids iOS zoom on focus */
+  /* Long queries and the placeholder end with an ellipsis instead of being cut mid-letter. */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.searchInput:focus,
+.searchInput:focus-visible {
+  outline: none;
+}
+
+.searchInput::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Mouse and keyboard: no zoom to avoid, so the field uses the body size. */
+@media (pointer: fine) {
+  .searchInput {
+    font-size: var(--font-size-base);
+  }
+}
+
+.searchInput::-webkit-search-cancel-button {
+  display: none;
+}
+
+.searchClear {
+  margin-right: var(--space-1);
+}
+
+/* Filter chips: single horizontally scrollable row aligned with list padding. */
+.chips {
+  list-style: none;
+  order: 10;
+  flex: 1 0 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* Room for focus rings inside the scroller. */
+  padding: 2px 0;
+  margin: -2px 0;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chips > li {
+  flex: none;
+  max-width: 100%;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0 2px 0 var(--space-3);
+  border: 1px solid var(--color-accent-subtle-hover);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-subtle);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+}
+
+.chipInvalid {
+  border-color: var(--color-border);
+  background: var(--color-warning-subtle);
+  color: var(--color-text);
+}
+
+.chipText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chipRemove {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--color-text-secondary);
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.chipRemove:hover {
+  background: var(--color-accent-subtle-hover);
+  color: var(--color-text);
+}
+
+.chipRemove:focus-visible {
+  outline-offset: 0;
+}
+
+@media (pointer: coarse) {
+  .chipRemove {
+    width: 36px;
+    height: 36px;
+    margin: -4px -2px -4px 0;
+  }
+
+  .chip {
+    min-height: 36px;
+  }
+}
+
+/* Right-hand group of the top bar: demo badge (phone), compose (tablet), shortcuts (desktop). */
+.topActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.topActions:empty {
+  display: none;
+}
+
+/* Top-bar controls match the search field height. */
+.topCompose {
+  flex: none;
+  min-height: calc(var(--control-height) + var(--space-1));
+}
+
+/* Touch layouts have no keyboard to speak of. */
+@media (pointer: coarse) {
+  .topCompose,
+  .searchForm {
+    min-height: 44px;
+  }
+
+  .searchInput {
+    min-height: 42px;
+  }
+}

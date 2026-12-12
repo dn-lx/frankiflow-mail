@@ -4,7 +4,7 @@
 import { type ReactNode } from "react";
 import { Icon } from "../ui/icon";
 import { Spinner } from "../ui/spinner";
-import styles from "./composer.module.css";
+import styles from "./composer-footer.module.css";
 import type { TranslateVars } from "../../lib/i18n";
 import type { SaveStatus } from "./composer-form-types";
 import type { RefObject } from "react";
