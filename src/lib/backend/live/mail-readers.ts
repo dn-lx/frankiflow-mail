@@ -6,7 +6,7 @@ import type {
   Message,
   OutgoingAttachment,
 } from "../types.ts";
-import { supabase } from "./client.ts";
+import { db } from "./client.ts";
 import { ATTACHMENT_BUCKET } from "./config.ts";
 import {
   attachmentFromRow,
@@ -32,13 +32,13 @@ export function createMailReaders() {
   async function mailboxesFor(userId: string): Promise<Mailbox[]> {
     const [accounts, grants] = await Promise.all([
       readRows(
-        supabase
+        db
           .from(TABLE.accounts)
           .select("*")
           .order("is_primary", { ascending: false }),
       ),
       readRows(
-        supabase
+        db
           .from(TABLE.userAccounts)
           .select(
             "account_id,can_send,is_default,account:frankiflow_mail_accounts(*)",
@@ -80,7 +80,7 @@ export function createMailReaders() {
       const chunk = ids.slice(offset, offset + 100);
       const [fileRows, linkRows] = await Promise.all([
         readAll((first, last) =>
-          supabase
+          db
             .from(TABLE.attachments)
             .select(
               "id,message_id,filename,content_type,size_bytes,storage_path,created_at",
@@ -91,7 +91,7 @@ export function createMailReaders() {
             .range(first, last),
         ),
         readAll((first, last) =>
-          supabase
+          db
             .from(TABLE.messageLabels)
             .select("message_id,label_id")
             .in("message_id", chunk)
@@ -130,7 +130,7 @@ export function createMailReaders() {
     const [existing, reply] = await Promise.all([
       draft.id
         ? readRow(
-            supabase
+            db
               .from(TABLE.messages)
               .select("id,thread_id,direction,folder")
               .eq("id", draft.id)
@@ -140,7 +140,7 @@ export function createMailReaders() {
         : Promise.resolve(null),
       draft.inReplyToMessageId
         ? readRow(
-            supabase
+            db
               .from(TABLE.messages)
               .select("id,thread_id,provider_message_id")
               .eq("id", draft.inReplyToMessageId)
@@ -156,7 +156,7 @@ export function createMailReaders() {
   async function storedAttachment(attachment: AttachmentMeta): Promise<Row> {
     return required(
       await readRow(
-        supabase
+        db
           .from(TABLE.attachments)
           .select("id,message_id,filename,content_type,size_bytes,storage_path")
           .eq("id", attachment.id)
@@ -178,7 +178,7 @@ export function createMailReaders() {
       const storagePath = string(record.storage_path);
       if (!storagePath) throw new Error("not-found");
       const downloaded = await checked(
-        supabase.storage.from(ATTACHMENT_BUCKET).download(storagePath),
+        db.storage.from(ATTACHMENT_BUCKET).download(storagePath),
       );
       if (!downloaded) throw new Error("not-found");
       blob = downloaded;
@@ -217,13 +217,13 @@ export function createMailReaders() {
       .filter(Boolean);
     for (let first = 0; first < paths.length; first += PAGE_SIZE) {
       await checked(
-        supabase.storage
+        db.storage
           .from(ATTACHMENT_BUCKET)
           .remove(paths.slice(first, first + PAGE_SIZE)),
       );
     }
     await checked(
-      supabase
+      db
         .from(TABLE.attachments)
         .delete()
         .in(
@@ -243,7 +243,7 @@ export function createMailReaders() {
   ): Promise<string> {
     const threadId = crypto.randomUUID();
     await checked(
-      supabase
+      db
         .from(TABLE.threads)
         .insert({
           id: threadId,
@@ -253,7 +253,7 @@ export function createMailReaders() {
         }),
     );
     const attached = await readRows(
-      supabase
+      db
         .from(TABLE.messages)
         .update({ thread_id: threadId })
         .eq("id", string(parent.id))
@@ -263,7 +263,7 @@ export function createMailReaders() {
     if (attached.length) return threadId;
     // The parent got a thread in the meantime (e.g. a concurrent send): use that one.
     const current = await readRow(
-      supabase
+      db
         .from(TABLE.messages)
         .select("thread_id")
         .eq("id", string(parent.id))

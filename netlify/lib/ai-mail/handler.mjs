@@ -1,6 +1,5 @@
-// The server logic for AI writing and translation (Google Gemini). IN USE although
-// it sits under supabase/: netlify/functions/ai-mail.mjs runs it, as does the old
-// Supabase function. Needs a signed-in user, limits size and rate, logs no mail text.
+// The AI helper for writing and translating mail, run by netlify/functions/ai-mail.mjs.
+// Needs a signed-in user, limits size and rate, logs no mail text.
 
 import { buildGeneratePayload, buildTranslatePayload, parseGeminiResponse } from "./prompts.mjs";
 import { AiHttpError, readJsonBody, validateGenerate, validateTranslate } from "./request.mjs";
@@ -66,10 +65,7 @@ export function createHandler({
 
       let authResult;
       try {
-        const client = createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), {
-          global: { headers: { Authorization: authorization } },
-          auth: { persistSession: false, autoRefreshToken: false },
-        });
+        const client = createClient({ authorization });
         authResult = await client.auth.getUser();
       } catch {
         status = 401;

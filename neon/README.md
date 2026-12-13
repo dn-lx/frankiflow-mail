@@ -1,9 +1,9 @@
-# Neon test setup (branch develop)
+# Neon setup
 
 The app uses the Neon project `frankiflow-mail`, database branch `develop`.
-Production still uses Supabase.
+Production uses the database branch `main`.
 
-| Supabase | Here |
+| Before the move | Now |
 | --- | --- |
 | Auth | Neon Auth, through `netlify/functions/neon-auth.mjs` |
 | Tables and rules | Neon Data API, `neon/access.sql` |
@@ -22,11 +22,11 @@ Production still uses Supabase.
 2. Resend: add a second webhook for `email.received`, `email.sent` and `email.delivered`
    (the last two store the Message-ID that threads replies) to
    `https://develop--frankiflow-mail.netlify.app/api/receive-mail`. Its signing secret is
-   `RESEND_WEBHOOK_SECRET`. The Supabase webhook stays, so production keeps receiving.
+   `RESEND_WEBHOOK_SECRET`.
 
 ## Not moved yet
-- Push notifications, maintenance and account-management functions stay on Supabase.
-- Old attachment files (Supabase Storage) are not copied.
+- Push notifications and in-app account management are not available.
+- Old attachment files from before the move are not copied.
 - Changing the password in the app returns an error.
 - Netlify requests are limited to about 6 MB, so larger attachments cannot be sent or saved.
-- New users are not set up automatically (the Supabase trigger is not ported).
+- New users are not set up automatically (there is no sign-up trigger).

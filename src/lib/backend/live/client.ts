@@ -1,5 +1,4 @@
-// Neon client, shaped like the part of the Supabase client the backend uses.
-// (The folder keeps its old name so the move stays small.)
+// The Neon client of the live backend: auth, database tables and attachment files.
 import { createClient, SupabaseAuthAdapter } from '@neondatabase/neon-js';
 import { CONFIG } from './config.ts';
 
@@ -58,7 +57,7 @@ type Client = ReturnType<typeof create>;
 let client: Client | undefined;
 
 // Created on first use: it needs the page's own address.
-export const supabase = {
+export const db = {
   get auth() { return (client ??= create()).auth; },
   from: (table: string) => (client ??= create()).from(table),
   storage: { from: (bucket: string) => (client ??= create()).storage.from(bucket) },

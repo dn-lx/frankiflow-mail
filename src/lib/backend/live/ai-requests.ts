@@ -1,5 +1,5 @@
 // Live backend: calling the AI service with a time limit.
-import type { Session } from "@supabase/supabase-js";
+import type { Session } from "./session.ts";
 import type { UserSession } from "../types.ts";
 import { abortError, throwIfAborted } from "../../ai.ts";
 import { CONFIG } from "./config.ts";

@@ -1,5 +1,5 @@
 // Shared setup for these tests.
-import { createHandler } from "../supabase/functions/ai-mail/handler.mjs";
+import { createHandler } from "../netlify/lib/ai-mail/handler.mjs";
 
 export function makeFixture(options = {}) {
   let currentNow = options.startNow ?? 1_700_000_000_000;
@@ -7,8 +7,6 @@ export function makeFixture(options = {}) {
   const logs = [];
 
   const envMap = {
-    SUPABASE_URL: "https://example.supabase.co",
-    SUPABASE_ANON_KEY: "anon-key",
     GEMINI_API_KEY: "secret-gemini-key",
     GEMINI_MODEL: "gemini-3.5-flash-lite",
     ...options.env,
@@ -68,7 +66,7 @@ export function makeFixture(options = {}) {
     if (method !== "GET" && method !== "OPTIONS") {
       init.body = rawBody !== undefined ? rawBody : JSON.stringify(body);
     }
-    const response = await handler(new Request("https://example.supabase.co/functions/v1/ai-mail", init));
+    const response = await handler(new Request("https://mail.example/api/ai-mail", init));
     const text = await response.text();
     let parsed = null;
     try { parsed = JSON.parse(text); } catch { parsed = text; }

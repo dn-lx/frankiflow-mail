@@ -1,7 +1,7 @@
 // Live backend: sending a draft and keeping the contact list up to date.
-import type { Session } from "@supabase/supabase-js";
+import type { Session } from "./session.ts";
 import type { Draft, SendResult, UserSession } from "../types.ts";
-import { supabase } from "./client.ts";
+import { db } from "./client.ts";
 import { CONFIG } from "./config.ts";
 import { row, string, type Row } from "./map.ts";
 import { offline, checked, readRow, TABLE, errorFor } from "./db-requests.ts";
@@ -37,7 +37,7 @@ export function createMailSender({
   async function rememberContacts(emails: string[]): Promise<void> {
     for (const email of emails) {
       const existing = await readRow(
-        supabase
+        db
           .from(TABLE.contacts)
           .select("id,use_count")
           .ilike("email", like(email))
@@ -47,7 +47,7 @@ export function createMailSender({
       const now = new Date().toISOString();
       if (existing)
         await checked(
-          supabase
+          db
             .from(TABLE.contacts)
             .update({
               use_count: (Number(existing.use_count) || 0) + 1,
@@ -58,7 +58,7 @@ export function createMailSender({
         );
       else
         await checked(
-          supabase
+          db
             .from(TABLE.contacts)
             .insert({ email, use_count: 1, last_used_at: now }),
         );
@@ -176,7 +176,7 @@ export function createMailSender({
         // A threadless parent joins the reply's new thread, so both are shown together.
         housekeeping.push(
           checked(
-            supabase
+            db
               .from(TABLE.messages)
               .update({ thread_id: threadId })
               .eq("id", string(context.reply.id))

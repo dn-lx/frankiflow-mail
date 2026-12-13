@@ -57,7 +57,7 @@ export function getBackend(): Promise<MailBackend> {
     backendPromise = (
       mode === 'demo'
         ? import('./demo/index.ts').then((m) => m.createDemoBackend())
-        : import('./supabase/index.ts').then((m) => m.createSupabaseBackend())
+        : import('./live/index.ts').then((m) => m.createLiveBackend())
     ).catch((err: unknown) => {
       // Allow a retry after a failed chunk load or init error.
       backendPromise = null;

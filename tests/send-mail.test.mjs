@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, decodeAttachments } from "../../supabase/functions/send-mail/handler.mjs";
+import { createHandler, decodeAttachments } from "../netlify/lib/send-mail/handler.mjs";
 
 const account = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", address: "sender@example.com", display_name: "Sender" };
 const pdf = new Uint8Array([37, 80, 68, 70, 45, 0, 255, 128, 10]);
@@ -86,11 +86,11 @@ function fixture(options = {}) {
     };
   }
   const handler = createHandler({ createClient: () => client, Resend,
-    env: name => ({ SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "public", SUPABASE_SERVICE_ROLE_KEY: "test-service-only", RESEND_API_KEY: "test-provider" })[name],
-    fetchImpl: async url => url.includes("/auth/v1/admin/users") ? Response.json({}, { status: state.adminProbeAllowed ? 200 : 403 }) : new Response(pdf), logger: options.logger || { warn() {}, error() {} },
+    env: name => ({ RESEND_API_KEY: "test-provider" })[name],
+    fetchImpl: async () => new Response(pdf), logger: options.logger || { warn() {}, error() {} },
   });
   async function request(body = {}, token = "user", origin = "https://develop--frankiflow-mail.netlify.app") {
-    const response = await handler(new Request("https://example.supabase.co/functions/v1/send-mail", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, Origin: origin },
+    const response = await handler(new Request("https://mail.example/api/send-mail", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, Origin: origin },
       body: JSON.stringify({ fromAddress: account.address, to: ["recipient@example.com"], subject: "Test", text: "Attached", attachments: [attachment], ...body }) }));
     return { status: response.status, body: await response.json(), response };
   }
@@ -159,7 +159,7 @@ test("recovery checks message access through RLS before any privileged writes", 
 test("historical PDF recovery is idempotent, exact, and never sends email", async () => {
   const { state, request, historical } = fixture(); const message = historical();
   const body = { action: "repair-attachments", message_id: message.id };
-  const first = await request(body, "test-service-only"); const second = await request(body, "test-service-only");
+  const first = await request(body); const second = await request(body);
   assert.equal(first.status, 200); assert.deepEqual(second.body, first.body);
   assert.equal(first.body.files[0].size_bytes, pdf.length); assert.match(first.body.files[0].sha256, /^[0-9a-f]{64}$/);
   assert.equal(state.tables.frankiflow_mail_attachments.length, 1); assert.equal(state.files.size, 1);
@@ -209,17 +209,6 @@ test("recovering a file already archived by send does not duplicate its metadata
   const result = await request({ action: "repair-attachments", message_id: sent.body.mail_message_id });
   assert.equal(result.status, 200); assert.equal(state.files.size, 1);
   assert.equal(state.tables.frankiflow_mail_attachments.length, 1); assert.equal(state.sends, 1);
-});
-
-test("alternate service JWTs require successful verification by the Auth admin endpoint", async () => {
-  const jwt = `header.${Buffer.from(JSON.stringify({ role: "service_role" })).toString("base64url")}.signature`;
-  for (const allowed of [false, true]) {
-    const { state, request, historical } = fixture({ unauthorized: true, adminProbeAllowed: allowed });
-    const message = historical();
-    const result = await request({ action: "repair-attachments", message_id: message.id }, jwt);
-    assert.equal(result.status, allowed ? 200 : 401);
-    assert.equal(state.files.size, allowed ? 1 : 0);
-  }
 });
 
 test("SDK transport errors returned as data retain attachment recovery copies", async () => {
@@ -296,7 +285,7 @@ test("verifies the user before reading the request body", async () => {
     logger: { warn() {}, error() {} },
   });
   const body = new ReadableStream({ pull(controller) { bodyRead = true; controller.enqueue(new TextEncoder().encode("{}")); controller.close(); } }, { highWaterMark: 0 });
-  const res = await handler(new Request("https://example.supabase.co/functions/v1/send-mail", {
+  const res = await handler(new Request("https://mail.example/api/send-mail", {
     method: "POST", headers: { Authorization: "Bearer bad" }, body, duplex: "half",
   }));
   assert.equal(res.status, 401);
@@ -326,13 +315,13 @@ test("rejects missing Authorization before reading body and rejects bodies over 
     env: () => "val",
     logger: { warn() {}, error: (msg, meta) => errors.push({ msg, meta }) },
   });
-  const noAuth = await handler(new Request("https://example.supabase.co/functions/v1/send-mail", {
+  const noAuth = await handler(new Request("https://mail.example/api/send-mail", {
     method: "POST",
     body: "{not-json",
   }));
   assert.equal(noAuth.status, 401);
 
-  const tooBig = await handler(new Request("https://example.supabase.co/functions/v1/send-mail", {
+  const tooBig = await handler(new Request("https://mail.example/api/send-mail", {
     method: "POST",
     headers: { Authorization: "Bearer user", "Content-Length": String(26 * 1024 * 1024) },
     body: "{}",
@@ -373,7 +362,6 @@ test("cancel-scheduled needs send permission and a user", async () => {
   const { state, request } = fixture({ canSend: false });
   const message = scheduledMessage(state);
   assert.equal((await request({ action: "cancel-scheduled", message_id: message.id })).status, 403);
-  assert.equal((await request({ action: "cancel-scheduled", message_id: message.id }, "test-service-only")).status, 401);
   assert.equal(state.cancelledId, undefined); assert.equal(message.folder, "scheduled");
 });
 

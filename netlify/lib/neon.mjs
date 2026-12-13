@@ -1,7 +1,7 @@
-// Neon endpoints of this deploy's database branch, and a server client shaped like
-// the part of supabase-js that the send-mail and ai-mail handlers use.
-// Every database call carries the caller's own token, so row level security still applies.
-import { PostgrestClient } from '@supabase/postgrest-js';
+// Neon endpoints of this deploy's database branch, and the server client used by the
+// send-mail and ai-mail handlers. Every database call carries the caller's own token,
+// so row level security applies.
+import { NeonPostgrestClient } from '@neondatabase/postgrest-js';
 import { getStore } from '@netlify/blobs';
 
 export const AUTH_URL = process.env.NEON_AUTH_URL; // Netlify variable, per branch
@@ -10,11 +10,11 @@ export const DATA_URL = process.env.NEXT_PUBLIC_NEON_DATA_API_URL; // Netlify va
 const store = () => getStore({ name: 'frankiflow-mail-attachments', consistency: 'strong' });
 const failed = (message, status) => ({ data: null, error: { message, status } });
 
-// The shared handlers were written for Supabase. This returns an object with the same
-// methods, so they run unchanged. The url and key arguments are ignored.
-export function createClient(_url, _key, options = {}) {
-  const authorization = options.global?.headers?.Authorization || '';
-  const db = new PostgrestClient(DATA_URL, { headers: { Authorization: authorization } });
+export function createClient({ authorization = '' } = {}) {
+  const db = new NeonPostgrestClient({
+    dataApiUrl: DATA_URL,
+    options: { global: { headers: { Authorization: authorization } } },
+  });
 
   // The attachment row decides who may touch a file (it is only visible to users of its mailbox).
   async function rows(paths) {

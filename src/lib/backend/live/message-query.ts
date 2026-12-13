@@ -1,7 +1,7 @@
 // Builds the database query for a folder, a search and paging.
 
 import type { Folder } from '../types.ts';
-import { supabase } from './client.ts';
+import { db } from './client.ts';
 import { addresses, string, type Row } from './map.ts';
 import { TABLE } from './db-requests.ts';
 
@@ -28,7 +28,7 @@ export function like(value: string): string {
 export function pattern(value: string): string { return `%${like(value)}%`; }
 
 export function selectMessages(selection = '*', head = false) {
-  return supabase.from(TABLE.messages).select(selection, head ? { count: 'exact', head: true } : {});
+  return db.from(TABLE.messages).select(selection, head ? { count: 'exact', head: true } : {});
 }
 
 type MessageQuery = ReturnType<typeof selectMessages>;

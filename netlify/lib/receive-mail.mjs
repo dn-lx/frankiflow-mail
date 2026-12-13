@@ -1,4 +1,4 @@
-// Incoming mail from Resend, ported from the Supabase `receive-mail` function.
+// Incoming mail from Resend, for Resend webhooks.
 // Runs without a signed-in user, so it needs the database owner connection;
 // the Resend webhook signature is what lets a request in.
 

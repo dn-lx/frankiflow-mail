@@ -1,7 +1,7 @@
 // Live backend: saving and deleting drafts together with their files.
-import type { Session } from "@supabase/supabase-js";
+import type { Session } from "./session.ts";
 import type { Draft, UserSession } from "../types.ts";
-import { supabase } from "./client.ts";
+import { db } from "./client.ts";
 import { ATTACHMENT_BUCKET } from "./config.ts";
 import { draftToRow, string, type Row } from "./map.ts";
 import {
@@ -48,7 +48,7 @@ export function createDraftStore({
     files: Draft["attachments"],
   ): Promise<void> {
     const existing = await readRows(
-      supabase
+      db
         .from(TABLE.attachments)
         .select("id,storage_path")
         .eq("message_id", draftId),
@@ -92,7 +92,7 @@ export function createDraftStore({
       }
       // Row first: the storage policies look up the file through it.
       await checked(
-        supabase.from(TABLE.attachments).insert({
+        db.from(TABLE.attachments).insert({
           id: attachmentId,
           message_id: draftId,
           filename,
@@ -105,13 +105,13 @@ export function createDraftStore({
       // needs the row. The next save does not list it and removes file and row together.
       if ("data" in file) {
         await checked(
-          supabase.storage
+          db.storage
             .from(ATTACHMENT_BUCKET)
             .upload(storagePath, file.data, { contentType, upsert: false }),
         );
       } else {
         await checked(
-          supabase.storage
+          db.storage
             .from(ATTACHMENT_BUCKET)
             .copy(sourcePath, storagePath),
         );
@@ -140,14 +140,14 @@ export function createDraftStore({
    */
   async function removeDraft(id: string): Promise<boolean> {
     const files = await readRows(
-      supabase
+      db
         .from(TABLE.attachments)
         .select("id,storage_path")
         .eq("message_id", id),
     );
     if (files.length) {
       const draft = await readRow(
-        supabase
+        db
           .from(TABLE.messages)
           .select("id")
           .eq("id", id)
@@ -166,7 +166,7 @@ export function createDraftStore({
       }
     }
     const deleted = await readRows(
-      supabase
+      db
         .from(TABLE.messages)
         .delete()
         .eq("id", id)
@@ -203,14 +203,14 @@ export function createDraftStore({
     const saved = required(
       await readRow(
         draft.id
-          ? supabase
+          ? db
               .from(TABLE.messages)
               .update(value)
               .eq("id", draft.id)
               .eq("folder", "drafts")
               .select("id")
               .single()
-          : supabase.from(TABLE.messages).insert(value).select("id").single(),
+          : db.from(TABLE.messages).insert(value).select("id").single(),
       ),
     );
     const id = string(saved.id);

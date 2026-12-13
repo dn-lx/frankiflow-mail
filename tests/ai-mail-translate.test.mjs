@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildGeneratePayload, buildTranslatePayload, parseGeminiResponse } from "../supabase/functions/ai-mail/handler.mjs";
+import { buildGeneratePayload, buildTranslatePayload, parseGeminiResponse } from "../netlify/lib/ai-mail/handler.mjs";
 import { makeFixture } from "./ai-mail-helpers.mjs";
 
 test("exported payload builders and parseGeminiResponse work directly", () => {

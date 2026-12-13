@@ -1,7 +1,5 @@
-// The server logic for sending mail. IN USE although it sits under supabase/: the
-// Netlify function netlify/functions/send-mail.mjs runs it against Neon, and the old
-// Supabase function runs it for production. It checks the user, keeps a safety copy,
-// sends through Resend, and can also cancel a scheduled mail.
+// The server logic for sending mail, run by netlify/functions/send-mail.mjs. It checks the
+// user, keeps a safety copy, sends through Resend, and can also cancel a scheduled mail.
 
 import { BUCKET, HttpError, archiveFiles, checked, cleanText, decodeAttachments, recoverAttachments } from "./attachments.mjs";
 
@@ -81,47 +79,22 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
       const contentLength = Number(req.headers.get("content-length"));
       if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) throw new HttpError("send:too-large", 413);
       // Authenticate before reading the body, so an unauthenticated caller cannot make us buffer it.
-      const serviceRole = env("SUPABASE_SERVICE_ROLE_KEY");
-      const bearer = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-      let adminRepair = Boolean(serviceRole && bearer === serviceRole);
-      if (!adminRepair) {
-        // Valid service JWTs can differ from the runtime's default JWT (for example after rotation).
-        // A decoded role is only a hint: the Auth admin endpoint must verify the credential.
-        let role;
-        try { role = JSON.parse(atob(bearer.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role; } catch {}
-        if (role === "service_role") {
-          const probe = await fetchImpl(`${env("SUPABASE_URL")}/auth/v1/admin/users?page=1&per_page=1`, {
-            headers: { apikey: env("SUPABASE_ANON_KEY"), Authorization: authorization },
-          });
-          adminRepair = probe.ok;
-          await probe.body?.cancel();
-        }
-      }
-      client = createClient(env("SUPABASE_URL"), adminRepair ? bearer : env("SUPABASE_ANON_KEY"), {
-        global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false },
-      });
-      let user;
-      if (!adminRepair) {
-        let result;
-        try { result = await client.auth.getUser(); } catch { return json({ error: "Unauthorized" }, 401); }
-        user = result?.data?.user;
-        if (result?.error || !user) return json({ error: "Unauthorized" }, 401);
-        const access = checked(await client.from("frankiflow_mail_users").select("user_id").eq("user_id", user.id).eq("active", true).maybeSingle());
-        if (!access) return json({ error: "Mailbox access denied" }, 403);
-      }
+      client = createClient({ authorization });
+      let result;
+      try { result = await client.auth.getUser(); } catch { return json({ error: "Unauthorized" }, 401); }
+      const user = result?.data?.user;
+      if (result?.error || !user) return json({ error: "Unauthorized" }, 401);
+      const access = checked(await client.from("frankiflow_mail_users").select("user_id").eq("user_id", user.id).eq("active", true).maybeSingle());
+      if (!access) return json({ error: "Mailbox access denied" }, 403);
       const body = await readJsonBody(req, MAX_BODY_BYTES, "send:too-large");
-      // Service credentials may only repair attachments; they have no user to send as.
-      if (adminRepair && body.action !== "repair-attachments") return json({ error: "Unauthorized" }, 401);
       if (body.action === "repair-attachments") {
         if (typeof body.message_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.message_id)) throw new HttpError("A valid internal message ID is required.");
-        // User calls read through RLS first; administrative calls already authenticate with the service key.
+        // Every read and write goes through RLS with the caller's own token.
         const message = checked(await client.from("frankiflow_mail_messages").select("id,account_id,direction,provider_message_id,resend_email_id").eq("id", body.message_id).maybeSingle());
         if (!message) throw new HttpError("Message not found or access denied.", 404);
-        if (!serviceRole) throw new HttpError("Attachment recovery is not configured.", 503);
-        const admin = adminRepair ? client : createClient(env("SUPABASE_URL"), serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
         const apiKey = env("RESEND_API_KEY");
         if (!apiKey) throw new HttpError("Mail provider is not configured.", 503);
-        return json(await recoverAttachments(admin, new Resend(apiKey), message, fetchImpl));
+        return json(await recoverAttachments(client, new Resend(apiKey), message, fetchImpl));
       }
       if (body.action === "cancel-scheduled") {
         if (typeof body.message_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.message_id)) throw new HttpError("A valid internal message ID is required.");

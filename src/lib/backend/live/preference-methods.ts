@@ -1,5 +1,5 @@
 // Live backend: labels, contacts, settings, signatures and templates.
-import type { Session } from "@supabase/supabase-js";
+import type { Session } from "./session.ts";
 import type {
   MailBackend,
   Settings,
@@ -7,7 +7,7 @@ import type {
   Template,
   UserSession,
 } from "../types.ts";
-import { supabase } from "./client.ts";
+import { db } from "./client.ts";
 import {
   labelFromRow,
   settingsFromRow,
@@ -50,7 +50,7 @@ export function preferenceMethods({
     async listLabels() {
       await requireSession();
       const labels = await readRows(
-        supabase.from(TABLE.labels).select("*").order("name"),
+        db.from(TABLE.labels).select("*").order("name"),
       );
       return labels
         .filter((label) => label.system_key !== "account_mail")
@@ -60,7 +60,7 @@ export function preferenceMethods({
       const auth = await requireSession();
       const label = required(
         await readRow(
-          supabase
+          db
             .from(TABLE.labels)
             .insert({ name: name.trim(), color, created_by: auth.user.userId })
             .select("*")
@@ -81,13 +81,13 @@ export function preferenceMethods({
       const label = required(
         await readRow(
           Object.keys(value).length
-            ? supabase
+            ? db
                 .from(TABLE.labels)
                 .update(value)
                 .eq("id", id)
                 .select("*")
                 .maybeSingle()
-            : supabase
+            : db
                 .from(TABLE.labels)
                 .select("*")
                 .eq("id", id)
@@ -100,14 +100,14 @@ export function preferenceMethods({
     async deleteLabel(id) {
       await requireSession();
       const deleted = await readRows(
-        supabase.from(TABLE.labels).delete().eq("id", id).select("id"),
+        db.from(TABLE.labels).delete().eq("id", id).select("id"),
       );
       if (!deleted.length) throw new Error("not-found");
       notify();
     },
     async suggestContacts(prefix) {
       await requireSession();
-      let query = supabase
+      let query = db
         .from(TABLE.contacts)
         .select("email,display_name,last_used_at");
       if (prefix.trim()) {
@@ -127,7 +127,7 @@ export function preferenceMethods({
     async getSettings() {
       const auth = await requireSession();
       const settings = await readRow(
-        supabase
+        db
           .from(TABLE.settings)
           .select("*")
           .eq("user_id", auth.user.userId)
@@ -142,14 +142,14 @@ export function preferenceMethods({
       const auth = await requireSession();
       // Re-read before merging so legacy fields absent from Settings are preserved.
       const previous = await readRow(
-        supabase
+        db
           .from(TABLE.settings)
           .select("*")
           .eq("user_id", auth.user.userId)
           .maybeSingle(),
       );
       await checked(
-        supabase
+        db
           .from(TABLE.settings)
           .upsert(
             {
@@ -175,7 +175,7 @@ export function preferenceMethods({
     async listSignatures() {
       const auth = await requireSession();
       const signatures = await readRows(
-        supabase
+        db
           .from(TABLE.signatures)
           .select("*")
           .order("is_default", { ascending: false })
@@ -189,7 +189,7 @@ export function preferenceMethods({
           isDefault: signature.is_default === true,
         }));
       const settings = await readRow(
-        supabase
+        db
           .from(TABLE.settings)
           .select("signature_html")
           .eq("user_id", auth.user.userId)
@@ -212,7 +212,7 @@ export function preferenceMethods({
         signature.id && signature.id !== "legacy" ? signature.id : undefined;
       const previous = id
         ? await readRow(
-            supabase
+            db
               .from(TABLE.signatures)
               .select("id,name")
               .eq("id", id)
@@ -222,7 +222,7 @@ export function preferenceMethods({
       const now = new Date().toISOString();
       const accountId = signature.mailboxId || null;
       if (signature.isDefault) {
-        let query = supabase
+        let query = db
           .from(TABLE.signatures)
           .update({ is_default: false, updated_at: now })
           .eq("user_id", auth.user.userId);
@@ -241,13 +241,13 @@ export function preferenceMethods({
       };
       await checked(
         previous
-          ? supabase
+          ? db
               .from(TABLE.signatures)
               .update(value)
               .eq("id", id!)
               .select("id")
               .single()
-          : supabase
+          : db
               .from(TABLE.signatures)
               .insert({ ...value, ...(id ? { id } : {}) })
               .select("id")
@@ -258,14 +258,14 @@ export function preferenceMethods({
     async listTemplates() {
       await requireSession();
       return (
-        await readRows(supabase.from(TABLE.templates).select("*").order("name"))
+        await readRows(db.from(TABLE.templates).select("*").order("name"))
       ).map(templateFromRow);
     },
     async saveTemplate(template: Template) {
       const auth = await requireSession();
       const previous = template.id
         ? await readRow(
-            supabase
+            db
               .from(TABLE.templates)
               .select("*")
               .eq("id", template.id)
@@ -282,13 +282,13 @@ export function preferenceMethods({
       const saved = required(
         await readRow(
           previous
-            ? supabase
+            ? db
                 .from(TABLE.templates)
                 .update(value)
                 .eq("id", template.id)
                 .select("*")
                 .single()
-            : supabase
+            : db
                 .from(TABLE.templates)
                 .insert({
                   ...value,
@@ -305,7 +305,7 @@ export function preferenceMethods({
     async deleteTemplate(id) {
       await requireSession();
       const deleted = await readRows(
-        supabase.from(TABLE.templates).delete().eq("id", id).select("id"),
+        db.from(TABLE.templates).delete().eq("id", id).select("id"),
       );
       if (!deleted.length) throw new Error("not-found");
       notify();

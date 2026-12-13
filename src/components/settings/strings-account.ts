@@ -16,8 +16,8 @@ export const SETTINGS_ACCOUNT_STRINGS = {
     en: "Demo mode",
   },
   "settings.account.modeLive": {
-    de: "Live (Supabase)",
-    en: "Live (Supabase)",
+    de: "Live (Neon)",
+    en: "Live (Neon)",
   },
   "settings.account.roleLabel": {
     de: "Rolle",

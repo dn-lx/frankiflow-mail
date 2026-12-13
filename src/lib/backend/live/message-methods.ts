@@ -1,7 +1,7 @@
 // Live backend: reading and changing messages.
-import type { Session } from "@supabase/supabase-js";
+import type { Session } from "./session.ts";
 import type { MailBackend, ThreadQuery, UserSession } from "../types.ts";
-import { supabase } from "./client.ts";
+import { db } from "./client.ts";
 import { ATTACHMENT_BUCKET } from "./config.ts";
 import {
   messagePatchToRow,
@@ -149,7 +149,7 @@ export function messageMethods({
       for (let offset = 0; offset < ids.length; offset += 100) {
         const chunk = ids.slice(offset, offset + 100);
         const updated = await readRows(
-          supabase
+          db
             .from(TABLE.messages)
             .update(messagePatchToRow(patch))
             .in("id", chunk)
@@ -159,7 +159,7 @@ export function messageMethods({
         for (const messageId of chunk) {
           for (const labelId of new Set(patch.labelIdsAdd ?? [])) {
             await checked(
-              supabase
+              db
                 .from(TABLE.messageLabels)
                 .upsert(
                   { message_id: messageId, label_id: labelId },
@@ -169,7 +169,7 @@ export function messageMethods({
           }
           for (const labelId of new Set(patch.labelIdsRemove ?? [])) {
             await checked(
-              supabase
+              db
                 .from(TABLE.messageLabels)
                 .delete()
                 .eq("message_id", messageId)
@@ -196,7 +196,7 @@ export function messageMethods({
       for (let offset = 0; offset < ids.length; offset += 100) {
         const chunk = ids.slice(offset, offset + 100);
         const files = await readAll((first, last) =>
-          supabase
+          db
             .from(TABLE.attachments)
             .select("id,message_id,storage_path")
             .in("message_id", chunk)
@@ -205,7 +205,7 @@ export function messageMethods({
         );
         // Rows first: a failed DB delete must not leave messages whose files are gone.
         const deleted = await readRows(
-          supabase
+          db
             .from(TABLE.messages)
             .delete()
             .in("id", chunk)
@@ -223,7 +223,7 @@ export function messageMethods({
         for (let first = 0; first < paths.length; first += PAGE_SIZE) {
           try {
             await checked(
-              supabase.storage
+              db.storage
                 .from(ATTACHMENT_BUCKET)
                 .remove(paths.slice(first, first + PAGE_SIZE)),
             );

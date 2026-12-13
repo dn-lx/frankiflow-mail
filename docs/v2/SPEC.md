@@ -1,5 +1,7 @@
 # FrankiFlow Mail v2 — contract for all workers (fixed; do not change it)
 
+> **Update 2026-12-13:** the `develop` branch runs on Netlify and Neon only. Mentions of Supabase below describe the previous setup. Current setup: [`neon/README.md`](../../neon/README.md).
+
 ## Goal
 A new mailbox frontend in Next.js on branch `v2` of `dn-lx/frankiflow-mail`: clearly better to use than the current static app, calm and easy on the eyes, fully keyboard and screen-reader usable, fast on phones. It talks to the **same live Supabase project** and keeps its security model (Supabase Auth + Row Level Security; the frontend only ever has the publishable key). It also has a **demo mode** with realistic sample data and self-service test users, so it can be tested thoroughly without touching live data or sending email.
 

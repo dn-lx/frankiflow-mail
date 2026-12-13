@@ -1,12 +1,12 @@
 // The LIVE backend. Despite the folder name it talks to Neon (the old name stayed
-// after the move from Supabase). It reads and writes the database directly from the
+// after the move to Neon). It reads and writes the database directly from the
 // browser, where row level security limits what a user can touch, and calls the
 // Netlify functions for sending and AI. Used through getBackend().
 
-import type { Session } from "@supabase/supabase-js";
+import type { Session } from "./session.ts";
 import type { MailBackend, UserSession } from "../types.ts";
 import { validateGenerate, validateTranslate } from "../ai-validate.ts";
-import { supabase } from "./client.ts";
+import { db } from "./client.ts";
 import { ATTACHMENT_BUCKET, CONFIG } from "./config.ts";
 import { row, string, type Row } from "./map.ts";
 import {
@@ -26,7 +26,7 @@ import { messageMethods } from "./message-methods.ts";
 import { preferenceMethods } from "./preference-methods.ts";
 
 // Builds the object that implements MailBackend. Everything below shares its private state.
-export function createSupabaseBackend(): MailBackend {
+export function createLiveBackend(): MailBackend {
   const listeners = new Set<() => void>();
   let pollTimer: ReturnType<typeof setInterval> | undefined;
   let generation = 0;
@@ -72,12 +72,12 @@ export function createSupabaseBackend(): MailBackend {
     user: UserSession;
   } | null> {
     const data = await checked<{ session: Session | null }>(
-      supabase.auth.getSession(),
+      db.auth.getSession(),
     );
     const session = data.session;
     if (!session) return null;
     const profile = await readRow(
-      supabase
+      db
         .from(TABLE.users)
         .select("user_id,email,role,active")
         .eq("user_id", session.user.id)
@@ -87,7 +87,7 @@ export function createSupabaseBackend(): MailBackend {
       stopTransport();
       // The brief deliberately requires the send function's stricter access check at login.
       try {
-        await successful(supabase.auth.signOut({ scope: "local" }));
+        await successful(db.auth.signOut({ scope: "local" }));
       } finally {
         throw new Error("auth:not-authorized");
       }
@@ -180,7 +180,7 @@ export function createSupabaseBackend(): MailBackend {
         } catch {
           /* Optional login prefill. */
         }
-        const result = await supabase.auth.signInWithPassword({
+        const result = await db.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
@@ -195,7 +195,7 @@ export function createSupabaseBackend(): MailBackend {
     },
     async signOut() {
       stopTransport();
-      await successful(supabase.auth.signOut());
+      await successful(db.auth.signOut());
       notify();
     },
     async changePassword(newPassword) {
@@ -214,7 +214,7 @@ export function createSupabaseBackend(): MailBackend {
       if (listeners.size === 1) {
         document.addEventListener("visibilitychange", visible);
         window.addEventListener("online", online);
-        authSubscription = supabase.auth.onAuthStateChange(() => {
+        authSubscription = db.auth.onAuthStateChange(() => {
           // Never await Auth methods from inside the Auth callback (it holds an SDK lock).
           stopTransport();
           queueMicrotask(() => {
@@ -321,7 +321,7 @@ export function createSupabaseBackend(): MailBackend {
       const storagePath = string(file.storage_path);
       if (!storagePath) throw new Error("not-found");
       const signed = await checked(
-        supabase.storage
+        db.storage
           .from(ATTACHMENT_BUCKET)
           .createSignedUrl(storagePath, 60),
       );

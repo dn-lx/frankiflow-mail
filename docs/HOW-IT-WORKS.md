@@ -128,8 +128,7 @@ flowchart TD
   Root --> NeonDir["neon/<br>database rules"]
   Root --> Tests["tests/ and e2e/<br>automatic checks"]
   Root --> Docs["docs/<br>explanations"]
-  Root --> Supa["supabase/<br>MIXED: see note"]
-  Root --> Legacy["legacy/<br>LEFTOVER old app"]
+  Root --> Lib2["netlify/lib/<br>server logic"]
 
   Src --> AppDir["app/<br>one folder per page"]
   Src --> Comp["components/<br>parts of the screens"]
@@ -143,7 +142,7 @@ flowchart TD
   Comp --> C5["settings, auth, ui, providers"]
 
   Lib --> L1["backend/types.ts: the contract"]
-  Lib --> L2["backend/supabase: real data (Neon!)"]
+  Lib --> L2["backend/live: real data (Neon!)"]
   Lib --> L3["backend/demo: fake data"]
   Lib --> L4["mail: search, addresses, cleaning HTML"]
 
@@ -151,10 +150,10 @@ flowchart TD
   Net --> N2["lib/: shared server code"]
 ```
 
-Two names are confusing. Read this twice.
+Where the real logic is:
 
-- **`src/lib/backend/supabase/` talks to Neon, not Supabase.** The app moved to Neon but the folder kept its old name.
-- **`supabase/functions/send-mail/handler.mjs` and `supabase/functions/ai-mail/handler.mjs` are still in use.** The Netlify functions load them. They hold the real logic for sending and for AI, together with the files next to them (`attachments.mjs`, `request.mjs`, `prompts.mjs`). The other files in `supabase/` serve the old Supabase production setup.
+- **`src/lib/backend/live/` is the real backend.** It talks to Neon.
+- **`netlify/lib/send-mail/` and `netlify/lib/ai-mail/`** hold the real logic for sending and for AI. The Netlify functions load them.
 
 ## 5. The most important idea: one contract, two backends
 
@@ -168,7 +167,7 @@ Two pieces of code follow that contract.
 flowchart TD
   Screens["Screens<br>src/components"] -- "calls commands such as send()" --> Contract{{"MailBackend contract<br>lib/backend/types.ts"}}
   Pick["lib/backend/index.ts<br>picks the mode"] -.-> Contract
-  Contract --> Live["Live backend<br>lib/backend/supabase/index.ts"]
+  Contract --> Live["Live backend<br>lib/backend/live/index.ts"]
   Contract --> Demo["Demo backend<br>lib/backend/demo/index.ts"]
   Live --> Real[("Neon, Netlify functions, Resend")]
   Demo --> Local[("Your browser's local storage<br>fake mail")]
@@ -512,7 +511,7 @@ The secret and setting names the server uses (names only): `NEON_AUTH_URL`, `NEX
 
 ## 10. "I want to change X, open file Y"
 
-Paths start at `src/` unless they begin with `netlify/`, `supabase/` or `neon/`.
+Paths start at `src/` unless they begin with `netlify/` or `neon/`.
 
 | I want to change... | Open this |
 |---|---|
@@ -521,7 +520,7 @@ Paths start at `src/` unless they begin with `netlify/`, `supabase/` or `neon/`.
 | The sign-in page | `components/auth/login-view.tsx` |
 | The left sidebar | `components/shell/sidebar.tsx` |
 | The search box | `components/shell/top-bar.tsx` |
-| What search words like `is:unread` do | `lib/mail/search.ts`, `lib/backend/supabase/message-query.ts`, `lib/backend/demo/search.ts` |
+| What search words like `is:unread` do | `lib/mail/search.ts`, `lib/backend/live/message-query.ts`, `lib/backend/demo/search.ts` |
 | Keyboard shortcuts | `components/shell/use-shell-shortcuts.ts`, `shell/shortcut-actions.ts`, `components/reader/use-reader-shortcuts.ts`, list of them in `shell/shortcut-help.tsx` |
 | How the mail list looks | `components/list/thread-list.tsx`, `thread-list-header.tsx`, `thread-list-body.tsx`, `thread-row.tsx` |
 | Archive, delete, snooze from the list | `components/list/use-thread-actions.ts`, which puts together `use-move-actions.ts`, `use-flag-actions.ts`, `use-label-action.ts`, `use-removal-actions.ts` |
@@ -532,12 +531,12 @@ Paths start at `src/` unless they begin with `netlify/`, `supabase/` or `neon/`.
 | Undo send, "Sent" messages | `components/composer/use-send-queue.ts` |
 | The text editor buttons | `components/composer/editor-tools.ts`, `editor-toolbar.tsx` |
 | The settings page | `components/settings/settings-view.tsx`; one `*-section.tsx` file per section; the list of sections is in `sections.ts` |
-| How data is read or saved | `lib/backend/supabase/` (live) and `lib/backend/demo/` (demo). `index.ts` puts the parts together; `message-methods.ts`, `preference-methods.ts` and the other files do the work |
-| How database columns are named in code | `lib/backend/supabase/map.ts` |
+| How data is read or saved | `lib/backend/live/` (live) and `lib/backend/demo/` (demo). `index.ts` puts the parts together; `message-methods.ts`, `preference-methods.ts` and the other files do the work |
+| How database columns are named in code | `lib/backend/live/map.ts` |
 | Fake demo mails | `lib/backend/demo/seed-messages-*.ts`; mailboxes, labels, signatures, templates and contacts in `seed-directory.ts` |
-| What happens on sending | `supabase/functions/send-mail/handler.mjs` |
+| What happens on sending | `netlify/lib/send-mail/handler.mjs` |
 | What happens on receiving | `netlify/lib/receive-mail.mjs` |
-| What the AI is told to do | `supabase/functions/ai-mail/prompts.mjs` |
+| What the AI is told to do | `netlify/lib/ai-mail/prompts.mjs` |
 | Who may see or change data | `neon/access.sql` (be very careful) |
 | Buttons, dialogs, menus used everywhere | `components/ui/` |
 
@@ -580,7 +579,7 @@ flowchart LR
   Approve --> Main["main = real users"]
 ```
 
-`develop` uses its own Neon database branch. Production (`main`) still runs on Supabase.
+`develop` and production (`main`) each use their own Neon database branch.
 
 ## 12. Working with a coding agent
 
@@ -611,9 +610,6 @@ Be extra careful, and ask for a plan first, when a change touches: sending, rece
 
 | Item | Status |
 |---|---|
-| `legacy/` | The old app. Not part of the new one. One test inside it still checks the current send logic (`npm run test:edge`). |
-| `supabase/functions/*/index.ts`, `supabase/migrations/` | For the Supabase production setup. Not used on `develop`. |
-| The folder name `src/lib/backend/supabase/` | Old name. The code uses Neon. |
 | The "Stack" part of `README.md` | Describes the old app. |
 | `docs/v2/SPEC.md` | The first plan for version 2. Written before Neon. |
 
@@ -621,7 +617,7 @@ Be extra careful, and ask for a plan first, when a change touches: sending, rece
 
 - Changing your password inside the app always shows an error.
 - Push notifications are not sent.
-- Old attachment files were not copied from Supabase.
+- Attachment files stored before the move to Neon were not copied.
 - A new user is not set up automatically.
 - Large uploads are limited to about 6 MB per request.
 - Nothing in this repository moves a scheduled mail from "Scheduled" to "Sent" after its time has passed.

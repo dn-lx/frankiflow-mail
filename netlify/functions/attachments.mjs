@@ -1,4 +1,4 @@
-// Private attachment files (replaces the Supabase Storage bucket).
+// Private attachment files, kept in Netlify Blobs.
 // POST /api/attachments?path=…  upload;  POST …&from=…  copy;  GET download;  DELETE remove.
 import { createClient } from '../lib/neon.mjs';
 
@@ -14,7 +14,7 @@ export default async (request) => {
   const url = new URL(request.url);
   const path = url.searchParams.get('path') || '';
   const from = url.searchParams.get('from');
-  // Copied Supabase rows may use other path shapes; those are only ever read or removed.
+  // Older copied rows may use other path shapes; those are only ever read or removed.
   if (!path || (request.method === 'POST' && !PATH.test(path))) return Response.json({ error: 'Bad path' }, { status: 400 });
   const client = createClient('', '', { global: { headers: { Authorization: authorization } } });
   if (!(await client.auth.getUser()).data.user) return Response.json({ error: 'Unauthorized' }, { status: 401 });

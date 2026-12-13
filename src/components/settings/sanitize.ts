@@ -97,7 +97,7 @@ export function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/** Minimum password length per mode: 12 in live mode (Supabase policy), 8 in demo mode. */
+/** Minimum password length per mode: 12 in live mode, 8 in demo mode. */
 export function passwordMinLength(mode: 'demo' | 'live'): number {
   return mode === 'live' ? 12 : 8;
 }
