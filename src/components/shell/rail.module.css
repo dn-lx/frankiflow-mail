@@ -24,8 +24,8 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--color-bg);
-  color: var(--color-accent-text);
+  background: var(--color-rail-text-active);
+  color: var(--color-rail);
   transition: transform var(--duration-fast) var(--ease);
 }
 

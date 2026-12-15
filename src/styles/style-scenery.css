@@ -47,6 +47,7 @@
 
 /* Taunus green reader: a calm, centred column with large type. */
 :root[data-style="taunus"] [data-part="reader-body"] > * {
+  width: 100%;
   max-width: 700px;
   margin-inline: auto;
 }
