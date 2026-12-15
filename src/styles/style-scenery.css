@@ -55,3 +55,15 @@
   font-size: var(--font-size-subject);
   line-height: 1.2;
 }
+
+/* Taunus green list: labels are filtered with the chips above the list and shown in the
+   reader, so rows stay calm and nothing is clipped at the right edge. */
+:root[data-style="taunus"] [data-part="row-labels"] {
+  display: none;
+}
+:root[data-style="taunus"] [data-part="label-chips"] {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-3);
+  flex-wrap: wrap;
+  overflow: visible;
+}

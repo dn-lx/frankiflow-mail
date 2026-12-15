@@ -257,7 +257,7 @@ function ThreadRowImpl({
           <span className={styles.previewLine}>
             {thread.preview && <span className={styles.preview}>{thread.preview}</span>}
             {shownLabels.length > 0 && (
-              <span className={styles.inlineLabels}>
+              <span className={styles.inlineLabels} data-part="row-labels">
                 {shownLabels.slice(0, 3).map((l) => (
                   <Badge key={l.id} color={l.color} title={l.name} className={`${styles.chip} ${styles.labelChip}`}>
                     <span className={styles.chipText}>{l.name}</span>
