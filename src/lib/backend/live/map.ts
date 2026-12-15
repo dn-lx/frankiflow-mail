@@ -6,6 +6,8 @@ import type {
   AttachmentMeta, Draft, Label, Mailbox, Message, MessagePatch, Settings, ThreadSummary,
 } from '../types.ts';
 
+import { isUiStyle } from '../../ui-style.ts';
+
 export type Row = Record<string, unknown>;
 
 export function row(value: unknown): Row {
@@ -200,7 +202,7 @@ export function threadsFromMessages(messages: Message[]): ThreadSummary[] {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'system', density: 'comfortable', readingPane: 'right', conversationView: true,
+  style: 'taunus', theme: 'system', density: 'comfortable', readingPane: 'right', conversationView: true,
   loadRemoteImages: 'ask', undoSendSeconds: 5, language: 'en',
 };
 
@@ -212,6 +214,8 @@ export function settingsFromRow(settings: Row = {}, local: Row = {}): Settings {
   // The stored DB value wins; the local cache is only a hint while no DB row exists.
   const pane = readingPane(settings.preview_pane) ?? readingPane(local.readingPane) ?? 'right';
   return {
+    // Like the language, the style is kept per browser (no database column).
+    style: isUiStyle(local.style) ? local.style : 'taunus',
     theme: settings.theme === 'light' || settings.theme === 'dark' ? settings.theme : 'system',
     density: settings.density === 'compact' ? 'compact' : 'comfortable', readingPane: pane,
     conversationView: boolean(settings.conversation_view, true),
@@ -233,6 +237,6 @@ export function settingsToRow(settings: Settings, previous: Row = {}): Row {
 }
 
 export function settingsToLocal(settings: Settings): Row {
-  return { readingPane: settings.readingPane, loadRemoteImages: settings.loadRemoteImages,
+  return { style: settings.style, readingPane: settings.readingPane, loadRemoteImages: settings.loadRemoteImages,
     undoSendSeconds: settings.undoSendSeconds, language: settings.language };
 }

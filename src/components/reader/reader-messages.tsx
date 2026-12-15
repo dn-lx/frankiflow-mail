@@ -71,7 +71,7 @@ export function ReaderMessages({
   latestMessage: Message;
 }) {
   return (
-    <div className={styles.scrollBody}>
+    <div className={styles.scrollBody} data-part="reader-body">
       {isSpam && (
         <div className={styles.spamBanner} role="alert">
           <div className={styles.spamBannerText}>
@@ -94,7 +94,7 @@ export function ReaderMessages({
       )}
 
       <div className={styles.threadHeader}>
-        <h1 className={styles.subject}>{subject}</h1>
+        <h1 className={styles.subject} data-part="reader-subject">{subject}</h1>
         <div className={styles.badges}>
           <Badge tone="neutral">
             {messages.length === 1

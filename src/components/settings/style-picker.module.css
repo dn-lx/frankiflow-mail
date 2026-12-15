@@ -1,0 +1,129 @@
+/* The style choice in Settings > Appearance: three radio cards with a small preview. */
+
+.picker {
+  min-width: 0;
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.hint {
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-3);
+}
+
+.option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.option:hover {
+  border-color: var(--color-border-strong);
+}
+
+.option:has(.radio:checked) {
+  border-color: var(--color-accent-solid);
+  background: var(--color-accent-subtle);
+}
+
+.option:has(.radio:focus-visible) {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.radio {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.optionName {
+  font-weight: var(--font-weight-bold);
+}
+
+.optionText {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Mini screen: nav, list and reader in the colours of the style (fixed, whatever the current style). */
+.preview {
+  --pv-bg: #edf1e8;
+  --pv-nav: #2c4e43;
+  --pv-card: #fbfcf9;
+  --pv-line: #cbd6c8;
+  display: grid;
+  grid-template-columns: 18% 38% 1fr;
+  gap: 5px;
+  height: 76px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--pv-bg);
+}
+
+.preview[data-preview="mist"] {
+  --pv-bg: #e4edee;
+  --pv-nav: #ffffff;
+  --pv-card: #ffffff;
+  --pv-line: #d3e0e2;
+}
+
+.preview[data-preview="evening"] {
+  --pv-bg: #10232c;
+  --pv-nav: #182f3a;
+  --pv-card: #182f3a;
+  --pv-line: #284450;
+}
+
+.preview[data-preview="evening"] {
+  grid-template-columns: 1fr;
+  grid-template-rows: 14px 1fr;
+}
+
+.preview[data-preview="evening"] .pvNav {
+  border-radius: 6px;
+}
+
+.preview[data-preview="evening"] .pvList {
+  display: none;
+}
+
+.pvNav {
+  border-radius: 8px;
+  background: var(--pv-nav);
+  border: 1px solid var(--pv-line);
+}
+
+.preview[data-preview="taunus"] .pvNav {
+  border-color: transparent;
+}
+
+.pvList,
+.pvRead {
+  border-radius: 8px;
+  background: var(--pv-card);
+  border: 1px solid var(--pv-line);
+}

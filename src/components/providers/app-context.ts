@@ -10,6 +10,7 @@ import type { Lang, TranslateVars } from "@/lib/i18n";
 import type { ToastFn } from "../ui/toast";
 
 export const DEFAULT_SETTINGS: Settings = {
+  style: "taunus",
   theme: "system",
   density: "comfortable",
   readingPane: "right",

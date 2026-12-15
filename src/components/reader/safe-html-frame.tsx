@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/providers/app-provider';
 import { Button } from '@/components/ui';
+import { effectiveTheme } from '@/lib/ui-style';
 import { MESSAGE_FRAME_SANDBOX, cspMetaTag } from './frame-policy';
 import styles from './safe-html-frame.module.css';
 
@@ -261,6 +262,7 @@ ${cspMetaTag(allowRemoteImages)}
 
 export function SafeHtmlFrame({ html, title, allowRemoteImages = false }: SafeHtmlFrameProps) {
   const { t, settings } = useApp();
+  const frameTheme = effectiveTheme(settings);
   const [expanded, setExpanded] = useState(false);
   const [containerWidth, setContainerWidth] = useState(600);
   const [viewportHeight, setViewportHeight] = useState(800);
@@ -295,8 +297,8 @@ export function SafeHtmlFrame({ html, title, allowRemoteImages = false }: SafeHt
   const toggleLabel = t('reader.toggleQuoted');
   const foldedHtml = useMemo(() => foldQuotedHtml(html, toggleLabel), [html, toggleLabel]);
   const srcDoc = useMemo(
-    () => buildSrcDoc(foldedHtml, allowRemoteImages, settings.theme),
-    [foldedHtml, allowRemoteImages, settings.theme],
+    () => buildSrcDoc(foldedHtml, allowRemoteImages, frameTheme),
+    [foldedHtml, allowRemoteImages, frameTheme],
   );
   const hasQuotes = /<details\b[^>]*class="ff-quote"/i.test(foldedHtml);
   // Height with every quote closed (what the frame shows first).

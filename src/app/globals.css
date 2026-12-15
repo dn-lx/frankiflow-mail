@@ -1,4 +1,6 @@
 @import "../styles/tokens.css";
+@import "../styles/palettes.css";
+@import "../styles/style-scenery.css";
 
 /* Modern reset */
 *,

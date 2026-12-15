@@ -182,8 +182,11 @@ export async function titleUnread(page: Page): Promise<number> {
 /** Makes the sidebar usable: on tablet / phone it is a drawer opened from the top bar. */
 export async function openSidebar(page: Page): Promise<Locator> {
   const sidebar = page.locator('#mail-sidebar');
-  if (layoutOf(page) !== 'desktop') {
-    await page.getByRole('button', { name: 'Menü öffnen' }).click();
+  // A drawer on tablet / phone, and on desktop in the styles with a rail or top tabs.
+  // (A closed drawer is only moved off screen, so look for the button instead.)
+  const menuButton = page.getByRole('button', { name: 'Menü öffnen' });
+  if (await menuButton.isVisible()) {
+    await menuButton.click();
     await expect(page.getByRole('dialog', { name: 'Hauptnavigation' })).toBeVisible();
   }
   return sidebar;

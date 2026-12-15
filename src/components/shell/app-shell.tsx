@@ -23,6 +23,8 @@ import {
   type ThreadListQuery,
 } from "@/components/list";
 import { BottomBar } from "./bottom-bar";
+import { Rail } from "./rail";
+import { TopTabs } from "./top-tabs";
 import { useCounts, useLayout, useListWidth, useMailMeta } from "./hooks";
 import { LIST_ID, type ShellState } from "./shell-state";
 import { ShortcutHelp } from "./shortcut-help";
@@ -94,7 +96,15 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
     if (view.threadId) setActiveId(view.threadId);
   }, [view.threadId]);
 
-  const drawerMode = !isDesktop;
+  // River mist keeps the static sidebar on desktop; the other styles use a rail or
+  // top tabs there and open the full sidebar as a drawer ("More").
+  const navKind: "rail" | "tabs" | "none" =
+    !isDesktop || settings.style === "mist"
+      ? "none"
+      : settings.style === "evening"
+        ? "tabs"
+        : "rail";
+  const drawerMode = !isDesktop || navKind !== "none";
   const {
     drawerOpen,
     setDrawerOpen,
@@ -103,7 +113,7 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
     foldersButtonRef,
     closeDrawer,
     onDrawerKeyDown,
-  } = useSidebarDrawer(isDesktop);
+  } = useSidebarDrawer(!drawerMode);
 
   // Latest values for stable callbacks and the global key handler.
   const reloadCounts = countsState.reload;
@@ -201,6 +211,7 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
       data-layout={layout}
       data-pane={pane}
       data-reading={reading ? "true" : "false"}
+      data-nav={navKind}
       style={shellStyle}
     >
       <a
@@ -212,6 +223,19 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
       </a>
 
       {/* Landmark: complementary on desktop, a modal dialog while it is the drawer. */}
+      {navKind === "rail" && (
+        <Rail
+          view={view}
+          counts={counts}
+          hrefFor={hrefFor}
+          onCompose={compose}
+          onOpenMenu={() => setDrawerOpen(true)}
+          menuOpen={drawerOpen}
+          menuButtonRef={menuButtonRef}
+          inert={drawerOpen}
+        />
+      )}
+
       <aside
         id="mail-sidebar"
         ref={drawerRef}
@@ -249,17 +273,31 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
       )}
 
       <main className={styles.main} inert={drawerMode && drawerOpen}>
+        {navKind === "tabs" && (
+          <TopTabs
+            view={view}
+            counts={counts}
+            hrefFor={hrefFor}
+            onCompose={compose}
+            onOpenMenu={() => setDrawerOpen(true)}
+            menuOpen={drawerOpen}
+            menuButtonRef={menuButtonRef}
+            inert={false}
+          />
+        )}
         {showTopBar && (
           <TopBar
             query={view.search ?? ""}
             onSearch={onSearch}
             inputRef={searchRef}
-            showMenuButton={drawerMode && !isPhone}
+            showMenuButton={drawerMode && !isPhone && navKind === "none"}
             menuOpen={drawerOpen}
             onOpenMenu={() => setDrawerOpen(true)}
             menuButtonRef={menuButtonRef}
             onHelp={() => setHelpOpen(true)}
-            onCompose={drawerMode && !isPhone ? compose : undefined}
+            onCompose={
+              drawerMode && !isPhone && navKind === "none" ? compose : undefined
+            }
             hideDemo={drawerMode && drawerOpen}
           />
         )}
@@ -281,6 +319,14 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
               title={listTitle}
               subtitle={listSubtitle}
               labels={meta.labels}
+              labelHrefFor={(id) =>
+                hrefFor({
+                  folder: id ? "all" : "inbox",
+                  labelId: id,
+                  search: null,
+                  threadId: null,
+                })
+              }
               ownMailboxes={meta.mailboxes}
               openId={view.threadId}
               activeId={activeId}

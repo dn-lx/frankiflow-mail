@@ -2,7 +2,9 @@
 
 // Settings: theme, language and layout.
 import { Select } from "@/components/ui";
+import { UI_STYLES } from "@/lib/ui-style";
 import "./strings";
+import pickerStyles from "./style-picker.module.css";
 import styles from "./settings-styles";
 import type { TranslateVars } from "../../lib/i18n";
 import type { Settings } from "../../lib/backend/types";
@@ -29,10 +31,51 @@ export function AppearanceSection({
         <p className={styles.sectionDesc}>{t("settings.appearance.desc")}</p>
       </div>
 
+      <fieldset className={pickerStyles.picker}>
+        <legend className={pickerStyles.legend}>
+          {t("settings.appearance.style")}
+        </legend>
+        <p className={pickerStyles.hint}>{t("settings.appearance.styleHint")}</p>
+        <div className={pickerStyles.options}>
+          {UI_STYLES.map((style) => {
+            const name = style[0]!.toUpperCase() + style.slice(1);
+            return (
+              <label key={style} className={pickerStyles.option}>
+                <input
+                  type="radio"
+                  name="ui-style"
+                  value={style}
+                  className={pickerStyles.radio}
+                  checked={settings.style === style}
+                  onChange={() => void handleImmediateSetting({ style })}
+                />
+                <span className={pickerStyles.preview} data-preview={style} aria-hidden="true">
+                  <span className={pickerStyles.pvNav} />
+                  <span className={pickerStyles.pvList} />
+                  <span className={pickerStyles.pvRead} />
+                </span>
+                <span className={pickerStyles.optionName}>
+                  {t(`settings.appearance.style${name}`)}
+                </span>
+                <span className={pickerStyles.optionText}>
+                  {t(`settings.appearance.style${name}Text`)}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
       <div className={styles.fieldsGrid}>
         <Select
           label={t("settings.appearance.theme")}
-          value={settings.theme}
+          value={settings.style === "evening" ? "dark" : settings.theme}
+          disabled={settings.style === "evening"}
+          hint={
+            settings.style === "evening"
+              ? t("settings.appearance.themeEveningNote")
+              : undefined
+          }
           onChange={(e) => {
             const val = e.target.value;
             if (val === "system" || val === "light" || val === "dark") {

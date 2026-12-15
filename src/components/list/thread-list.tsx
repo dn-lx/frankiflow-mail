@@ -11,6 +11,8 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import Link from "next/link";
+import { Fragment } from "react";
 import { useApp } from "@/components/providers/app-provider";
 import { Button } from "@/components/ui";
 import type { Folder, Label, ThreadSummary } from "@/lib/backend/types";
@@ -45,6 +47,8 @@ export interface ThreadListProps {
   /** Second line under the title, e.g. the selected mailbox. */
   subtitle?: string;
   labels: Label[];
+  /** Link to the list of one label (null = no label); used by the label chips. */
+  labelHrefFor?: (labelId: string | null) => string;
   /** The user's own mailboxes (Sent / Drafts rows show the other people). */
   ownMailboxes?: readonly OwnIdentity[] | null;
   openId?: string;
@@ -70,6 +74,7 @@ export function ThreadList({
   title,
   subtitle,
   labels,
+  labelHrefFor,
   ownMailboxes,
   openId,
   activeId,
@@ -143,6 +148,9 @@ export function ThreadList({
   const clear = () => onSelectionChange(new Set());
 
   const toMode = showsRecipients(folder);
+  // Day headings only where the list is sorted by date.
+  const showGroups = folder !== "scheduled" && folder !== "snoozed" && !search;
+  const showChips = settings.style === "taunus" && !!labelHrefFor && labels.length > 0;
   const showEmptyFolder = canEmptyFolder(folder, {
     labelId,
     search,
@@ -191,6 +199,38 @@ export function ThreadList({
         onClear={clear}
         onDeleteForever={askDeleteForever}
       />
+      {showChips && (
+        <nav
+          aria-label={t("list.labelFilter")}
+          className={styles.chips}
+          data-part="label-chips"
+        >
+          <Link
+            prefetch={false}
+            href={labelHrefFor!(null)}
+            className={styles.labelChipLink}
+            aria-current={!labelId ? "page" : undefined}
+          >
+            {t("list.labelAll")}
+          </Link>
+          {labels.map((l) => (
+            <Link
+              key={l.id}
+              prefetch={false}
+              href={labelHrefFor!(l.id)}
+              className={styles.labelChipLink}
+              aria-current={labelId === l.id ? "page" : undefined}
+            >
+              <span
+                className={styles.labelChipDot}
+                style={{ background: l.color }}
+                aria-hidden="true"
+              />
+              {l.name}
+            </Link>
+          ))}
+        </nav>
+      )}
       <div ref={scrollerRef} className={styles.scroller} data-list-scroller="">
         {showEmptyFolder && folder === "trash" && (
           <div className={styles.trashNotice}>
@@ -220,9 +260,18 @@ export function ThreadList({
           onClearSearch={onClearSearch}
           onClearFilter={onClearFilter}
         >
-          {threads.map((th) => (
+          {threads.map((th, i) => {
+            const group = showGroups ? dayGroup(th.lastMessageAt) : null;
+            const head =
+              group && (i === 0 || group !== dayGroup(threads[i - 1]!.lastMessageAt));
+            return (
+            <Fragment key={th.id}>
+            {head && (
+              <li role="presentation" className={styles.groupHead} data-part="group-head">
+                {t(`list.group.${group}`)}
+              </li>
+            )}
             <ThreadRow
-              key={th.id}
               thread={th}
               href={hrefFor(th.id)}
               folder={folder}
@@ -243,7 +292,9 @@ export function ThreadList({
               t={t}
               cb={cb}
             />
-          ))}
+            </Fragment>
+            );
+          })}
         </ThreadListBody>
       </div>
       {confirmDelete && (
@@ -268,4 +319,13 @@ export function ThreadList({
       )}
     </section>
   );
+}
+
+/** Day bucket of a thread: today, yesterday or earlier. */
+function dayGroup(iso: string): "today" | "yesterday" | "earlier" {
+  const d = new Date(iso);
+  const now = new Date();
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((start(now) - start(d)) / 86400000);
+  return diff <= 0 ? "today" : diff === 1 ? "yesterday" : "earlier";
 }

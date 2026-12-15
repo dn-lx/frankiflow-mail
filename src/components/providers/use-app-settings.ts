@@ -12,6 +12,7 @@ import {
 } from "react";
 import type { MailBackend, Settings, UserSession } from "@/lib/backend/types";
 import { translate } from "@/lib/i18n";
+import { effectiveTheme } from "@/lib/ui-style";
 import type { ToastFn } from "../ui/toast";
 import { DEFAULT_SETTINGS, type SetSettingsOptions } from "./app-context";
 import { createSerialQueue, rollbackPatch } from "./app-logic";
@@ -162,15 +163,22 @@ export function useAppSettings({ backend, userId, sessionRef }: Options) {
     };
   }, [backend, userId, settingsReload, enqueueSave]);
 
-  // Apply theme, density and language to <html>. Skipped until the stored UI
+  // Apply style, theme, density and language to <html>. Skipped until the stored UI
   // prefs are applied, so DEFAULT_SETTINGS never override the boot script (theme flash).
   useEffect(() => {
     if (!uiHydrated) return;
     const root = document.documentElement;
-    root.dataset.theme = settings.theme;
+    root.dataset.style = settings.style;
+    root.dataset.theme = effectiveTheme(settings);
     root.dataset.density = settings.density;
     root.lang = settings.language;
-  }, [uiHydrated, settings.theme, settings.density, settings.language]);
+  }, [
+    uiHydrated,
+    settings.style,
+    settings.theme,
+    settings.density,
+    settings.language,
+  ]);
 
   const setSettings = useCallback(
     async (

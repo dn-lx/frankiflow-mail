@@ -1,0 +1,299 @@
+/*
+ * The two other styles the user can choose in Settings (data-style on <html>).
+ * They override the default "Taunus green" values from tokens.css.
+ * River mist follows the light / dark theme; Evening is always dark.
+ * Both River mist dark blocks must stay identical (tests/ui-style.test.ts).
+ */
+
+/* ---------- River mist ---------- */
+:root[data-style="mist"] {
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-control: 14px;
+  --font-sans: var(--font-figtree), var(--font-fallback);
+  --font-size-xs: 12px;
+  --font-size-sm: 13.5px;
+  --font-size-base: 15px;
+  --font-size-md: 17px;
+  --font-size-lg: 20px;
+  --font-size-xl: 26px;
+  --font-size-title: 21px;
+  --font-size-subject: 27px;
+  --font-size-reading: 16.5px;
+  --line-height-reading: 1.7;
+  --line-height-tight: 1.3;
+  --font-weight-bold: 600;
+  --sidebar-width: 238px;
+
+  --color-bg: #e4edee;
+  --color-surface: #ffffff;
+  --color-surface-2: #e9f1f2;
+  --color-surface-hover: #edf4f4;
+  --color-surface-selected: #ddecec;
+  --color-overlay: rgb(16 35 40 / 0.4);
+  --color-text: #17323a;
+  --color-text-secondary: #40595f;
+  --color-text-muted: #526a70;
+  --color-text-inverse: #ffffff;
+  --color-border: #d3e0e2;
+  --color-border-strong: #6b878c;
+  --color-accent: #1f8a8a;
+  --color-accent-solid: #17696b;
+  --color-accent-hover: #12575a;
+  --color-accent-active: #0e4749;
+  --color-accent-subtle: #ddecec;
+  --color-accent-subtle-hover: #cfe3e3;
+  --color-accent-text: #17696b;
+  --color-on-accent: #ffffff;
+  --color-selection: #bfdfe0;
+  --color-scrollbar: #bdcdd0;
+  --color-scrollbar-hover: #93a8ac;
+  --color-skeleton: #e4edee;
+  --color-skeleton-shine: #f0f5f6;
+  --color-paper: #ffffff;
+  --color-rail: #ffffff;
+  --color-rail-hover: #edf4f4;
+  --color-rail-active: #ddecec;
+  --color-rail-text: #40595f;
+  --color-rail-text-active: #17323a;
+  --color-rail-badge: #17696b;
+  --color-rail-badge-text: #ffffff;
+  --color-cta: #17696b;
+  --color-cta-hover: #12575a;
+  --color-on-cta: #ffffff;
+  --color-star: #966717;
+  --color-unread: #17696b;
+  --color-avatar-unread: #17696b;
+  --color-on-avatar-unread: #ffffff;
+  --color-field: #f6fafa;
+  --focus-ring-color: #1f8a8a;
+}
+
+:root[data-style="mist"][data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #142126;
+  --color-surface: #1b2b31;
+  --color-surface-2: #22353c;
+  --color-surface-hover: #213339;
+  --color-surface-selected: #1f3f44;
+  --color-overlay: rgb(0 0 0 / 0.55);
+  --color-text: #e4edee;
+  --color-text-secondary: #b5c5c9;
+  --color-text-muted: #9bafb4;
+  --color-text-inverse: #142126;
+  --color-border: #2c4047;
+  --color-border-strong: #68818a;
+  --color-accent: #6fc0bf;
+  --color-accent-solid: #6fc0bf;
+  --color-accent-hover: #86cdcc;
+  --color-accent-active: #9dd9d8;
+  --color-accent-subtle: #1c3c40;
+  --color-accent-subtle-hover: #234a4e;
+  --color-accent-text: #6fc0bf;
+  --color-on-accent: #0a2224;
+  --color-selection: #27585b;
+  --color-scrollbar: #37505a;
+  --color-scrollbar-hover: #4f6a74;
+  --color-skeleton: #22353c;
+  --color-skeleton-shine: #2a4048;
+  --color-paper: #e6ebec;
+  --color-rail: #1b2b31;
+  --color-rail-hover: #213339;
+  --color-rail-active: #1f3f44;
+  --color-rail-text: #b5c5c9;
+  --color-rail-text-active: #e4edee;
+  --color-rail-badge: #6fc0bf;
+  --color-rail-badge-text: #0a2224;
+  --color-cta: #6fc0bf;
+  --color-cta-hover: #86cdcc;
+  --color-on-cta: #0a2224;
+  --color-star: #e0b964;
+  --color-unread: #6fc0bf;
+  --color-avatar-unread: #6fc0bf;
+  --color-on-avatar-unread: #0a2224;
+  --color-field: #17262b;
+  --color-danger: #f2958b;
+  --color-danger-hover: #f5aba3;
+  --color-danger-subtle: #3d2523;
+  --color-on-danger: #1b0605;
+  --color-danger-soft-bg: #3d2523;
+  --color-danger-soft-hover: #4f2d2a;
+  --color-danger-soft-text: #fecaca;
+  --color-danger-soft-border: #8c3a37;
+  --color-warning: #e8b45a;
+  --color-warning-subtle: #3a2e17;
+  --color-demo-bg: #3a2e17;
+  --color-demo-text: #f0c674;
+  --color-success: #7bd094;
+  --color-success-subtle: #1b3827;
+  --color-on-success: #06200f;
+  --focus-ring-color: #6fc0bf;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 2px 8px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-style="mist"][data-theme="system"] {
+    color-scheme: dark;
+    --color-bg: #142126;
+    --color-surface: #1b2b31;
+    --color-surface-2: #22353c;
+    --color-surface-hover: #213339;
+    --color-surface-selected: #1f3f44;
+    --color-overlay: rgb(0 0 0 / 0.55);
+    --color-text: #e4edee;
+    --color-text-secondary: #b5c5c9;
+    --color-text-muted: #9bafb4;
+    --color-text-inverse: #142126;
+    --color-border: #2c4047;
+    --color-border-strong: #68818a;
+    --color-accent: #6fc0bf;
+    --color-accent-solid: #6fc0bf;
+    --color-accent-hover: #86cdcc;
+    --color-accent-active: #9dd9d8;
+    --color-accent-subtle: #1c3c40;
+    --color-accent-subtle-hover: #234a4e;
+    --color-accent-text: #6fc0bf;
+    --color-on-accent: #0a2224;
+    --color-selection: #27585b;
+    --color-scrollbar: #37505a;
+    --color-scrollbar-hover: #4f6a74;
+    --color-skeleton: #22353c;
+    --color-skeleton-shine: #2a4048;
+    --color-paper: #e6ebec;
+    --color-rail: #1b2b31;
+    --color-rail-hover: #213339;
+    --color-rail-active: #1f3f44;
+    --color-rail-text: #b5c5c9;
+    --color-rail-text-active: #e4edee;
+    --color-rail-badge: #6fc0bf;
+    --color-rail-badge-text: #0a2224;
+    --color-cta: #6fc0bf;
+    --color-cta-hover: #86cdcc;
+    --color-on-cta: #0a2224;
+    --color-star: #e0b964;
+    --color-unread: #6fc0bf;
+    --color-avatar-unread: #6fc0bf;
+    --color-on-avatar-unread: #0a2224;
+    --color-field: #17262b;
+    --color-danger: #f2958b;
+    --color-danger-hover: #f5aba3;
+    --color-danger-subtle: #3d2523;
+    --color-on-danger: #1b0605;
+    --color-danger-soft-bg: #3d2523;
+    --color-danger-soft-hover: #4f2d2a;
+    --color-danger-soft-text: #fecaca;
+    --color-danger-soft-border: #8c3a37;
+    --color-warning: #e8b45a;
+    --color-warning-subtle: #3a2e17;
+    --color-demo-bg: #3a2e17;
+    --color-demo-text: #f0c674;
+    --color-success: #7bd094;
+    --color-success-subtle: #1b3827;
+    --color-on-success: #06200f;
+    --focus-ring-color: #6fc0bf;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-md: 0 2px 8px rgb(0 0 0 / 0.35);
+    --shadow-lg: 0 8px 24px rgb(0 0 0 / 0.45);
+  }
+}
+
+/* ---------- Evening ---------- */
+:root[data-style="evening"] {
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-control: 13px;
+  --font-sans: var(--font-red-hat-text), var(--font-fallback);
+  --font-display: var(--font-red-hat-display), var(--font-fallback);
+  --font-size-xs: 12px;
+  --font-size-sm: 13.5px;
+  --font-size-base: 15px;
+  --font-size-md: 17px;
+  --font-size-lg: 20px;
+  --font-size-xl: 26px;
+  --font-size-title: 26px;
+  --font-size-subject: 31px;
+  --font-size-reading: 16.5px;
+  --line-height-reading: 1.7;
+  --line-height-tight: 1.3;
+  --font-weight-bold: 600;
+}
+
+:root[data-style="evening"][data-theme] {
+  color-scheme: dark;
+  --color-bg: #10232c;
+  --color-surface: #182f3a;
+  --color-surface-2: #23424f;
+  --color-surface-hover: #1b3540;
+  --color-surface-selected: #1f3d49;
+  --color-overlay: rgb(4 12 16 / 0.6);
+  --color-text: #e6eded;
+  --color-text-secondary: #bacace;
+  --color-text-muted: #a6b9be;
+  --color-text-inverse: #10232c;
+  --color-border: #284450;
+  --color-border-strong: #6a8791;
+  --color-accent: #86cbc6;
+  --color-accent-solid: #86cbc6;
+  --color-accent-hover: #9bd6d2;
+  --color-accent-active: #afe0dd;
+  --color-accent-subtle: #1f3d49;
+  --color-accent-subtle-hover: #284b58;
+  --color-accent-text: #86cbc6;
+  --color-on-accent: #0b2228;
+  --color-selection: #2e5f6a;
+  --color-scrollbar: #34525e;
+  --color-scrollbar-hover: #4c6d7a;
+  --color-skeleton: #1b3540;
+  --color-skeleton-shine: #23424f;
+  --color-paper: #e4eaeb;
+  --color-rail: #182f3a;
+  --color-rail-hover: #1b3540;
+  --color-rail-active: #1f3d49;
+  --color-rail-text: #bacace;
+  --color-rail-text-active: #e6eded;
+  --color-rail-badge: #ebc88c;
+  --color-rail-badge-text: #2a2210;
+  --color-cta: #ebc88c;
+  --color-cta-hover: #f2d6a5;
+  --color-on-cta: #2a2210;
+  --color-star: #ebc88c;
+  --color-unread: #ebc88c;
+  --color-avatar-unread: #86cbc6;
+  --color-on-avatar-unread: #0b2228;
+  --color-field: #142a35;
+  --color-danger: #f2958b;
+  --color-danger-hover: #f5aba3;
+  --color-danger-subtle: #3d2523;
+  --color-on-danger: #1b0605;
+  --color-danger-soft-bg: #3d2523;
+  --color-danger-soft-hover: #4f2d2a;
+  --color-danger-soft-text: #fecaca;
+  --color-danger-soft-border: #8c3a37;
+  --color-warning: #e8b45a;
+  --color-warning-subtle: #3a2e17;
+  --color-demo-bg: #3a2e17;
+  --color-demo-text: #f0c674;
+  --color-success: #7bd094;
+  --color-success-subtle: #1b3827;
+  --color-on-success: #06200f;
+  --focus-ring-color: #86cbc6;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 2px 8px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+/* Compact density wins over the sizes above. */
+:root[data-style][data-density="compact"] {
+  --line-height: 1.4;
+  --font-size-title: var(--font-size-lg);
+}
+
+/* Higher contrast on request, for every style. */
+@media (prefers-contrast: more) {
+  :root[data-style][data-theme] {
+    --color-text-muted: var(--color-text-secondary);
+    --color-border: var(--color-border-strong);
+  }
+}

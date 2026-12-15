@@ -138,3 +138,52 @@
 .end {
   align-self: center;
 }
+
+/* Day headings (Today / Yesterday / Earlier) and the label chips (Taunus green). */
+.groupHead {
+  list-style: none;
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-secondary);
+}
+
+.chips {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.labelChipLink {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+}
+
+.labelChipLink:hover {
+  background: var(--color-surface-hover);
+}
+
+.labelChipLink[aria-current="page"] {
+  border-color: var(--color-accent-solid);
+  background: var(--color-accent-solid);
+  color: var(--color-on-accent);
+}
+
+.labelChipDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}

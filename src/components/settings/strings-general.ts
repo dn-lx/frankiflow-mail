@@ -86,6 +86,30 @@ export const SETTINGS_GENERAL_STRINGS = {
     de: "Änderungen am Erscheinungsbild werden sofort übernommen.",
     en: "Appearance changes are applied immediately.",
   },
+  "settings.appearance.style": { de: "Stil", en: "Style" },
+  "settings.appearance.styleHint": {
+    de: "Wirkt in diesem Browser. Aufbau und Farben ändern sich, deine Daten nicht.",
+    en: "Applies in this browser. Layout and colours change, your data does not.",
+  },
+  "settings.appearance.styleTaunus": { de: "Taunusgrün", en: "Taunus green" },
+  "settings.appearance.styleTaunusText": {
+    de: "Dunkle Leiste, Tageskarten, ruhige Serifenlose. Standard.",
+    en: "Dark rail, day cards, a calm humanist font. Default.",
+  },
+  "settings.appearance.styleMist": { de: "Flussnebel", en: "River mist" },
+  "settings.appearance.styleMistText": {
+    de: "Helle Flächen, Seitenleiste mit Ordnern, weiche Rundungen.",
+    en: "Light panels, a folder sidebar, soft corners.",
+  },
+  "settings.appearance.styleEvening": { de: "Abend", en: "Evening" },
+  "settings.appearance.styleEveningText": {
+    de: "Immer dunkel, Ordner als Reiter oben, warme Akzente.",
+    en: "Always dark, folders as tabs on top, warm accents.",
+  },
+  "settings.appearance.themeEveningNote": {
+    de: "Im Stil Abend ist die Darstellung immer dunkel.",
+    en: "The Evening style is always dark.",
+  },
   "settings.appearance.theme": {
     de: "Farbschema",
     en: "Theme",

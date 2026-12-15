@@ -1,0 +1,115 @@
+/* Taunus green rail (desktop). Colours come from the --color-rail* tokens. */
+
+.rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 96px;
+  padding: var(--space-4) var(--space-2);
+  overflow-y: auto;
+  background: var(--color-rail);
+}
+
+.logo {
+  flex: none;
+  border-radius: 12px;
+}
+
+.compose {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: var(--color-accent-text);
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+.compose:hover {
+  transform: scale(1.04);
+}
+
+.compose:focus-visible,
+.item:focus-visible {
+  outline: 2px solid var(--color-rail-text-active);
+  outline-offset: 2px;
+}
+
+.nav {
+  width: 100%;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: auto;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 80px;
+  padding: 6px 0 5px;
+  border-radius: 16px;
+  color: var(--color-rail-text);
+  font-size: 13px;
+  line-height: 1.1;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.item:hover {
+  background: var(--color-rail-hover);
+  color: var(--color-rail-text-active);
+}
+
+.item[aria-current="page"] {
+  background: var(--color-rail-active);
+  color: var(--color-rail-text-active);
+  font-weight: var(--font-weight-bold);
+}
+
+.icon {
+  position: relative;
+  display: inline-flex;
+}
+
+.badge {
+  position: absolute;
+  top: -7px;
+  left: 13px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-rail-badge);
+  color: var(--color-rail-badge-text);
+  font-size: 11px;
+  font-weight: var(--font-weight-bold);
+  line-height: 18px;
+  text-align: center;
+}
+
+.text {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -5,6 +5,22 @@ components use the CSS variables, never raw hex values. Calm, dense, readable: a
 for a cleaning company, not a marketing page. One accent (teal), neutral greys, no gradients,
 no glass, no glow, no emoji as icons.
 
+## Styles
+
+Three looks, chosen in Settings > Appearance (the choice is stored per browser, like the language). **Taunus green is the default.**
+
+| Style | Navigation on desktop | Font | Notes |
+| --- | --- | --- | --- |
+| Taunus green (`taunus`) | Dark 96px rail (compose, folders, More, Settings) | Alegreya Sans | Day groups and label chips in the list, centred reader, hills on the sign-in page |
+| River mist (`mist`) | Static sidebar with folders and labels | Figtree | Light panels, river skyline on the sign-in page |
+| Evening (`evening`) | Top tabs (first six folders + More) | Red Hat Text / Display | Always dark (the light/dark choice is disabled), warm compose button |
+
+- `<html data-style>` selects the palette (`src/styles/tokens.css` = Taunus, `src/styles/palettes.css` = the other two); components only use CSS variables.
+- Tablet and phone use the same drawer, top bar and bottom bar in every style. On desktop, Taunus and Evening open the full sidebar as a drawer from "More".
+- Fonts are self-hosted through `next/font/google` (downloaded at build time, served from our own origin, so the CSP stays `font-src 'self'`).
+- Scenery on the sign-in page is static SVG in `public/scenes/`, set by `src/styles/style-scenery.css` via `data-part` hooks.
+- `tests/ui-style.test.ts` checks text and border contrast of all five palettes.
+
 ## Colour
 
 Light is the default. Dark applies with `data-theme="dark"`, or `data-theme="system"` plus OS
