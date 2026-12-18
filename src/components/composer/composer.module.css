@@ -256,6 +256,39 @@
   }
 }
 
+/* ---------- Glass: the composer is a frosted, mostly opaque sheet floating above the mail ---------- */
+:global(:root[data-style="glass"]) .window {
+  border-color: var(--glass-edge);
+  background: var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    var(--shadow-lg),
+    inset 0 1px 0 var(--glass-edge);
+}
+
+:global(:root[data-style="glass"]) .titleBar {
+  background: var(--glass-hover);
+  border-bottom-color: var(--glass-edge-soft);
+}
+
+:global(:root[data-style="glass"]) .backdrop {
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  backdrop-filter: var(--glass-blur-soft);
+}
+
+/* Desktop dock: lifted off the bottom edge with all four corners rounded. */
+@media (min-width: 1024px) {
+  :global(:root[data-style="glass"]) .dock {
+    bottom: var(--space-3);
+  }
+
+  :global(:root[data-style="glass"]) .window {
+    border-bottom: 1px solid var(--glass-edge);
+    border-radius: var(--radius);
+  }
+}
+
 @media (forced-colors: active) {
   .window {
     border: 1px solid CanvasText;

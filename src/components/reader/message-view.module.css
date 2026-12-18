@@ -7,6 +7,15 @@
   box-shadow: var(--shadow-sm);
 }
 
+/* Glass: a lit, mostly opaque card (no blur per message) so the text stays crisp. */
+:global(:root[data-style="glass"]) .card {
+  border-color: var(--glass-edge);
+  background: var(--glass-card);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 var(--glass-edge);
+}
+
 /* Focus lands on the card after expanding a single message (no collapse toggle). */
 .card:focus:not(:focus-visible) {
   outline: none;

@@ -27,6 +27,18 @@
   scroll-margin-top: var(--space-5);
 }
 
+/* Glass: one frosted card per section (a handful of panes, no blur on inner items). */
+:global(:root[data-style="glass"]) .sectionCard {
+  border-color: var(--glass-edge);
+  border-radius: var(--radius);
+  background: var(--glass-pane);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  backdrop-filter: var(--glass-blur-soft);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 var(--glass-edge);
+}
+
 .sectionHeader {
   display: flex;
   flex-direction: column;

@@ -27,6 +27,19 @@
   gap: 2px;
 }
 
+/* Glass: transparent over the pane. The extra 9px on both sides matches the inset rows
+   (8px margin + 1px border), so the select-all box and refresh still line up with them. */
+:global(:root[data-style="glass"]) .header {
+  padding-left: calc(var(--row-x) + 9px + (var(--avatar-col) - var(--check-col)) / 2);
+  padding-right: calc(var(--space-2) + 9px);
+  border-bottom-color: var(--glass-edge-soft);
+  background: transparent;
+}
+
+:global(:root[data-style="glass"]) .header.bulk {
+  background: var(--glass-lit);
+}
+
 /* Select-all checkbox + chevron menu (split control). */
 .selectSplit {
   display: inline-flex;

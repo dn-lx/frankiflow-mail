@@ -113,6 +113,36 @@
   color: var(--color-text);
 }
 
+/* ---------- Glass: the phone bar floats as a frosted capsule ---------- */
+:global(:root[data-style="glass"]) .bottomBar {
+  margin: 0 var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
+  padding-bottom: 0;
+  border: 1px solid var(--glass-edge);
+  border-radius: 30px;
+  background: var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    var(--shadow-lg),
+    inset 0 1px 0 var(--glass-edge);
+}
+
+:global(:root[data-style="glass"]) .bottomItem[aria-current="page"] .bottomIcon {
+  background: var(--glass-lit);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
+}
+
+:global(:root[data-style="glass"]) .bottomComposeIcon {
+  background: var(--glass-action);
+  box-shadow: 0 8px 16px -6px rgb(26 86 240 / 0.6);
+}
+
+:global(:root[data-style="glass"]) .bottomBadge {
+  background: var(--color-rail-badge);
+  color: var(--color-rail-badge-text);
+  box-shadow: 0 0 0 2px var(--glass-bar-solid);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bottomItem:active .bottomIcon,
   .bottomItem:active .bottomComposeIcon {

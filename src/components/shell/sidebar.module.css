@@ -65,6 +65,23 @@
   padding: var(--space-4) var(--space-3);
 }
 
+/* Glass: the drawer is a frosted sheet with a rounded, lit edge. */
+:global(:root[data-style="glass"]) .sidebarWrap {
+  border-right: 1px solid var(--glass-edge);
+  background: var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+:global(:root[data-style="glass"]) .drawer {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+:global(:root[data-style="glass"]) .scrim {
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  backdrop-filter: var(--glass-blur-soft);
+}
+
 .sidebarTop {
   display: flex;
   align-items: center;

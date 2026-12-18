@@ -10,6 +10,7 @@ import {
 } from "next/font/google";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { UI_STYLES } from "@/lib/ui-style";
 import { AppProvider } from "@/components/providers/app-provider";
 import { AppToastBridge } from "@/components/providers/app-toast-bridge";
 import { ToastProvider } from "@/components/ui/toast";
@@ -64,8 +65,9 @@ export const viewport: Viewport = {
 };
 
 // Runs before paint to apply saved style/theme/density/language (no theme flash).
-// Static string; uses backticks only, so no HTML escaping can alter it.
-const uiBootScript = `(function(){try{var u=JSON.parse(localStorage.getItem(\`ffmail.ui\`)||\`{}\`)||{},d=document.documentElement,s=[\`mist\`,\`evening\`].indexOf(u.style)+1?u.style:\`taunus\`;d.setAttribute(\`data-style\`,s);d.setAttribute(\`data-theme\`,s===\`evening\`?\`dark\`:[\`light\`,\`dark\`].indexOf(u.theme)+1?u.theme:\`system\`);d.setAttribute(\`data-density\`,u.density===\`compact\`?\`compact\`:\`comfortable\`);if(u.language===\`de\`)d.lang=\`de\`}catch(e){}})()`;
+// Built at build time from UI_STYLES; uses backticks only, so no HTML escaping can alter it.
+const bootStyles = UI_STYLES.map((s) => `\`${s}\``).join(",");
+const uiBootScript = `(function(){try{var u=JSON.parse(localStorage.getItem(\`ffmail.ui\`)||\`{}\`)||{},d=document.documentElement,s=[${bootStyles}].indexOf(u.style)+1?u.style:\`taunus\`;d.setAttribute(\`data-style\`,s);d.setAttribute(\`data-theme\`,s===\`evening\`?\`dark\`:[\`light\`,\`dark\`].indexOf(u.theme)+1?u.theme:\`system\`);d.setAttribute(\`data-density\`,u.density===\`compact\`?\`compact\`:\`comfortable\`);if(u.language===\`de\`)d.lang=\`de\`}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

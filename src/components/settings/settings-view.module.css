@@ -149,6 +149,40 @@
   color: var(--color-accent-text);
 }
 
+/* ---------- Glass: mesh page, frosted header and side navigation ---------- */
+:global(:root[data-style="glass"]) .page {
+  background: transparent;
+}
+
+:global(:root[data-style="glass"]) .header {
+  border-bottom: 1px solid var(--glass-edge);
+  background: var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-sm);
+}
+
+:global(:root[data-style="glass"]) .sideNav {
+  border-color: var(--glass-edge);
+  background: var(--glass-pane);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 var(--glass-edge);
+}
+
+:global(:root[data-style="glass"]) .navBtn:hover {
+  background: var(--glass-hover);
+}
+
+:global(:root[data-style="glass"]) .navBtnActive,
+:global(:root[data-style="glass"]) .navBtnActive:hover {
+  background: var(--glass-action);
+  color: var(--color-on-accent);
+  box-shadow: 0 8px 16px -8px rgb(26 86 240 / 0.6);
+}
+
 @media (max-width: 820px) {
   .header {
     padding: var(--space-2) var(--space-4);

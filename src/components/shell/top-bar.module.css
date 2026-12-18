@@ -198,6 +198,40 @@
   min-height: calc(var(--control-height) + var(--space-1));
 }
 
+/* ---------- Glass: a frosted search capsule, lit chips ---------- */
+:global(:root[data-style="glass"]) .searchForm {
+  border-color: var(--glass-edge);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  backdrop-filter: var(--glass-blur-soft);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 var(--glass-edge);
+}
+
+:global(:root[data-style="glass"]) .searchForm:hover {
+  border-color: var(--color-border-strong);
+}
+
+:global(:root[data-style="glass"]) .searchForm:focus-within {
+  border-color: var(--focus-ring-color);
+  background: var(--glass-card-solid);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--focus-ring-color) 35%, transparent),
+    var(--shadow-md);
+}
+
+:global(:root[data-style="glass"]) .chip {
+  border-color: var(--glass-edge);
+  background: var(--glass-lit);
+}
+
+:global(:root[data-style="glass"]) .topCompose {
+  background: var(--glass-action);
+  color: var(--color-on-accent);
+}
+
 /* Touch layouts have no keyboard to speak of. */
 @media (pointer: coarse) {
   .topCompose,

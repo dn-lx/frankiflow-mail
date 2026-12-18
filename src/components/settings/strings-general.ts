@@ -106,6 +106,11 @@ export const SETTINGS_GENERAL_STRINGS = {
     de: "Immer dunkel, Ordner als Reiter oben, warme Akzente.",
     en: "Always dark, folders as tabs on top, warm accents.",
   },
+  "settings.appearance.styleGlass": { de: "Glas", en: "Glass" },
+  "settings.appearance.styleGlassText": {
+    de: "Mattglas-Flächen über hellem Farbverlauf, schwebende Leiste, leuchtendes Blau.",
+    en: "Frosted panes over a bright colour mesh, a floating rail, electric blue.",
+  },
   "settings.appearance.themeEveningNote": {
     de: "Im Stil Abend ist die Darstellung immer dunkel.",
     en: "The Evening style is always dark.",

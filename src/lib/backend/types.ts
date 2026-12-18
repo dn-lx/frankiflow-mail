@@ -42,8 +42,8 @@ export interface AiDraft { subject: string; text: string }   // plain text; the 
 export interface AiTranslateRequest { text: string; targetLanguage: string; format?: 'text' | 'html' }
 export interface AiTranslation { text: string; detectedLanguage?: string }
 export interface UserSession { userId: string; email: string; role: 'admin' | 'member'; mode: 'demo' | 'live' }
-/** The look of the whole app: River mist, Taunus green (default) or Evening (always dark). */
-export type UiStyle = 'mist' | 'taunus' | 'evening';
+/** The look of the whole app: River mist, Taunus green (default), Evening (always dark) or Glass. */
+export type UiStyle = 'mist' | 'taunus' | 'evening' | 'glass';
 export interface Settings { style: UiStyle; theme: 'system' | 'light' | 'dark'; density: 'comfortable' | 'compact'; readingPane: 'right' | 'bottom' | 'off'; conversationView: boolean; loadRemoteImages: 'ask' | 'always'; undoSendSeconds: 0 | 5 | 10; language: 'de' | 'en' }
 export interface Signature { id: string; mailboxId: string; html: string; isDefault: boolean }
 export interface Template { id: string; name: string; subject: string; html: string }
