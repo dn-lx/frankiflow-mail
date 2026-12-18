@@ -145,6 +145,15 @@
   }
 }
 
+/* Taunus green and Glass: labels are filtered with the chips above the list and shown in
+   the reader, so rows carry no label pills (default and compact, every width). */
+:global(:root[data-style="taunus"]) .inlineLabels,
+:global(:root[data-style="taunus"]) .chip,
+:global(:root[data-style="glass"]) .inlineLabels,
+:global(:root[data-style="glass"]) .chip {
+  display: none;
+}
+
 @media (forced-colors: active) {
   .dot {
     background: CanvasText;

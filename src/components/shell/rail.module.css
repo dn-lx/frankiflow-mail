@@ -206,6 +206,15 @@
   box-shadow: 0 0 0 2px var(--glass-pane-solid);
 }
 
+/* Long German labels ("Zurückgestellt") wrap onto a second line instead of clipping. */
+:global(:root[data-style="glass"]) .text {
+  overflow: visible;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
 @media (forced-colors: active) {
   .item[aria-current="page"] .icon {
     outline: 2px solid Highlight;

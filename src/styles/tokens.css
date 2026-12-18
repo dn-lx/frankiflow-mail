@@ -303,6 +303,10 @@
     --color-rail-text-active: #e6ece5;
     --color-rail-badge: #8cc4ad;
     --color-rail-badge-text: #10241c;
+    --color-rail-indicator: #8cc4ad;
+    --color-rail-compose: #8cc4ad;
+    --color-rail-compose-hover: #a0d1bd;
+    --color-rail-compose-text: #10241c;
     --color-cta: #8cc4ad;
     --color-cta-hover: #a0d1bd;
     --color-on-cta: #10241c;
