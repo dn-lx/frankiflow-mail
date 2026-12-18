@@ -46,6 +46,74 @@ export interface AppShellProps {
   hrefFor: (patch: ViewPatch) => string;
 }
 
+// Fir tree: three stacked tiers and a trunk, centred on x, base at y.
+function Fir({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+  const w = 14 * s;
+  const h = 14 * s;
+  return (
+    <g className={styles.fir}>
+      <rect x={x - 1.2 * s} y={y - 3 * s} width={2.4 * s} height={3 * s} />
+      <path
+        d={`M${x} ${y - 3 * s - h * 2.1} L${x + w * 0.5} ${y - 3 * s - h * 1.2} H${x + w * 0.25} L${x + w * 0.7} ${y - 3 * s - h * 0.45} H${x + w * 0.4} L${x + w} ${y - 3 * s} H${x - w} L${x - w * 0.4} ${y - 3 * s - h * 0.45} H${x - w * 0.7} L${x - w * 0.25} ${y - 3 * s - h * 1.2} H${x - w * 0.5} Z`}
+      />
+    </g>
+  );
+}
+
+// Decorative scene for the "no conversation selected" reader: layered Taunus
+// hills, firs and a mail envelope. Colours come from the style tokens.
+function SelectThreadArt() {
+  return (
+    <svg className={styles.scene} viewBox="0 0 320 170" focusable="false">
+      <path
+        className={styles.hillFar}
+        d="M0 98 C30 70 62 62 96 78 C128 92 150 58 190 52 C230 46 262 70 320 60 V170 H0 Z"
+      />
+      <path
+        className={styles.hillMid}
+        d="M0 122 C40 96 78 94 118 108 C158 122 196 90 238 92 C274 94 298 106 320 100 V170 H0 Z"
+      />
+      <path
+        className={styles.hillNear}
+        d="M0 146 C46 128 92 130 140 142 C186 154 232 128 276 130 C298 131 310 136 320 138 V170 H0 Z"
+      />
+      <Fir x={34} y={140} s={1} />
+      <Fir x={54} y={144} s={0.75} />
+      <Fir x={268} y={134} s={1.1} />
+      <Fir x={292} y={140} s={0.8} />
+      <Fir x={246} y={138} s={0.65} />
+      <g className={styles.envelope}>
+        <rect x={116} y={74} width={88} height={60} rx={6} />
+        <path d="M118 78 L160 108 L202 78" fill="none" />
+        <path d="M118 131 L148 102 M202 131 L172 102" fill="none" />
+      </g>
+    </svg>
+  );
+}
+
+function SelectThreadHints({ t }: { t: (key: string) => string }) {
+  const hints: { keys: string[]; label: string }[] = [
+    { keys: ["j", "k"], label: t("shell.hintMove") },
+    { keys: ["/"], label: t("shell.hintSearch") },
+    { keys: ["c"], label: t("shell.hintCompose") },
+    { keys: ["?"], label: t("shell.hintAll") },
+  ];
+  return (
+    <ul className={styles.hints} aria-label={t("shell.hintsLabel")}>
+      {hints.map((h) => (
+        <li key={h.label} className={styles.hint}>
+          <span className={styles.hintKeys}>
+            {h.keys.map((k) => (
+              <kbd key={k}>{k}</kbd>
+            ))}
+          </span>
+          <span>{h.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
   const { backend, settings, t, lang } = useApp();
   const composer = useComposer();
@@ -362,10 +430,14 @@ export function AppShell({ view, navigate, hrefFor }: AppShellProps) {
               ) : (
                 <div className={styles.placeholder}>
                   <EmptyState
+                    variant="scene"
+                    art={<SelectThreadArt />}
                     icon="inbox"
                     title={t("shell.selectThread")}
-                    text={isDesktop ? t("shell.selectThreadText") : undefined}
-                  />
+                    text={t("shell.selectThreadText")}
+                  >
+                    {isDesktop && <SelectThreadHints t={t} />}
+                  </EmptyState>
                 </div>
               )}
             </div>

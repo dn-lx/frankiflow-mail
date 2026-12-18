@@ -167,6 +167,76 @@
   background: var(--color-bg);
 }
 
+/* "No conversation selected" scene: tonal greens derived from the accent token. */
+.scene {
+  --scene-far: color-mix(in srgb, var(--color-accent) 16%, var(--color-bg));
+  --scene-mid: color-mix(in srgb, var(--color-accent) 30%, var(--color-bg));
+  --scene-near: color-mix(in srgb, var(--color-accent) 48%, var(--color-bg));
+  --scene-fir: color-mix(in srgb, var(--color-accent) 72%, var(--color-text) 28%);
+}
+
+.hillFar {
+  fill: var(--scene-far);
+}
+
+.hillMid {
+  fill: var(--scene-mid);
+}
+
+.hillNear {
+  fill: var(--scene-near);
+}
+
+.fir {
+  fill: var(--scene-fir);
+}
+
+.envelope rect {
+  fill: var(--color-surface);
+  stroke: var(--color-accent-text);
+  stroke-width: 2;
+}
+
+.envelope path {
+  stroke: var(--color-accent-text);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hints {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-5) 0 0;
+  padding: var(--space-4) 0 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+  text-align: left;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.hintKeys {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: var(--space-1);
+  min-width: 3.4em;
+}
+
+.hintKeys kbd {
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  line-height: 1.7;
+}
+
 .splitter {
   position: relative;
   z-index: 2;

@@ -11,20 +11,44 @@ export interface EmptyStateProps {
   /** Heading level of the title; default 2. */
   headingLevel?: 2 | 3 | 4;
   className?: string;
+  /** "scene" swaps the icon for a decorative illustration (`art`) and shows `children` below the text. */
+  variant?: 'default' | 'scene';
+  /** Decorative illustration for the scene variant (hidden from assistive tech). */
+  art?: ReactNode;
+  children?: ReactNode;
 }
 
-export function EmptyState({ icon, title, text, action, headingLevel = 2, className }: EmptyStateProps) {
+export function EmptyState({
+  icon,
+  title,
+  text,
+  action,
+  headingLevel = 2,
+  className,
+  variant = 'default',
+  art,
+  children,
+}: EmptyStateProps) {
   const Heading = `h${headingLevel}` as const;
+  const scene = variant === 'scene';
+  const classes = [styles.empty, scene && styles.scene, className].filter(Boolean).join(' ');
   return (
-    <div className={[styles.empty, className].filter(Boolean).join(' ')}>
-      {icon && (
-        <span className={styles.icon}>
-          <Icon name={icon} size={28} />
-        </span>
+    <div className={classes}>
+      {scene && art ? (
+        <div className={styles.art} aria-hidden="true">
+          {art}
+        </div>
+      ) : (
+        icon && (
+          <span className={styles.icon}>
+            <Icon name={icon} size={28} />
+          </span>
+        )
       )}
       <Heading className={styles.title}>{title}</Heading>
       {text && <p className={styles.text}>{text}</p>}
       {action && <div className={styles.action}>{action}</div>}
+      {children}
     </div>
   );
 }

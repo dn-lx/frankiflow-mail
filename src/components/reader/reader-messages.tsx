@@ -171,7 +171,7 @@ export function ReaderMessages({
       {latestMessage && (
         <div className={styles.desktopReplyBar}>
           <Button
-            variant="secondary"
+            variant="primary"
             icon="reply"
             onClick={() => handleReply(latestMessage)}
           >

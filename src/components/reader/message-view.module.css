@@ -13,7 +13,8 @@
 }
 
 .body {
-  padding: var(--space-4) var(--row-pad-x) var(--space-5);
+  padding: var(--space-5) var(--row-pad-x) var(--space-6);
+  line-height: var(--line-height);
   min-width: 0;
 }
 
