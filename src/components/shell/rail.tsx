@@ -42,10 +42,10 @@ export function Rail({
         type="button"
         className={styles.compose}
         onClick={onCompose}
-        aria-label={t("shell.compose")}
-        title={t("shell.compose")}
+        aria-keyshortcuts="c"
       >
         <Icon name="edit" size={22} />
+        <span className={styles.text}>{t("shell.compose")}</span>
       </button>
       <nav aria-label={t("shell.quickBar")} className={styles.nav}>
         <ul role="list" className={styles.list}>

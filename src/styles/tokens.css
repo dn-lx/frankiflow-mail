@@ -13,14 +13,14 @@
   --color-bg: #edf1e8;
   --color-surface: #fbfcf9;
   --color-surface-2: #e6ebe1;
-  --color-surface-hover: #f2f5ee;
+  --color-surface-hover: #eff3ea;
   --color-surface-selected: #dce8dc;
   --color-overlay: rgb(24 33 28 / 0.4);
 
   /* Text */
-  --color-text: #22332b;
-  --color-text-secondary: #42554b;
-  --color-text-muted: #55675d;
+  --color-text: #1f3028;
+  --color-text-secondary: #3f5248;
+  --color-text-muted: #4f6157;
   --color-text-inverse: #ffffff;
 
   /* Borders */
@@ -75,13 +75,17 @@
   --color-on-cta: #ffffff;
   --color-cta-hover: #274f43;
   --color-cta: #2f6152;
-  --color-rail-badge-text: #22332b;
-  --color-rail-badge: #dce8dc;
+  --color-rail-badge-text: #1a2c24;
+  --color-rail-badge: #e4efe2;
   --color-rail-text-active: #ffffff;
-  --color-rail-text: #d3e0d6;
-  --color-rail-active: #41695c;
-  --color-rail-hover: #375b4f;
-  --color-rail: #2c4e43;
+  --color-rail-text: #d0ddd4;
+  --color-rail-active: #3d6a5b;
+  --color-rail-hover: #2b4c41;
+  --color-rail-indicator: #a3d2bd;
+  --color-rail-compose: #e2efe3;
+  --color-rail-compose-hover: #f2f8f1;
+  --color-rail-compose-text: #173229;
+  --color-rail: #1e3b32;
 
   /* Radii */
   --radius: 20px;
@@ -230,6 +234,10 @@
   --color-rail-text-active: #e6ece5;
   --color-rail-badge: #8cc4ad;
   --color-rail-badge-text: #10241c;
+  --color-rail-indicator: #8cc4ad;
+  --color-rail-compose: #8cc4ad;
+  --color-rail-compose-hover: #a0d1bd;
+  --color-rail-compose-text: #10241c;
   --color-cta: #8cc4ad;
   --color-cta-hover: #a0d1bd;
   --color-on-cta: #10241c;

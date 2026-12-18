@@ -7,8 +7,9 @@
   align-items: center;
   gap: var(--space-3);
   width: 96px;
-  padding: var(--space-4) var(--space-2);
+  padding: var(--space-4) var(--space-2) var(--space-3);
   overflow-y: auto;
+  scrollbar-width: none;
   background: var(--color-rail);
 }
 
@@ -17,20 +18,36 @@
   border-radius: 12px;
 }
 
+/* Compose: the one filled control on the rail, labelled, so it reads as the main action. */
 .compose {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--color-rail-text-active);
-  color: var(--color-rail);
-  transition: transform var(--duration-fast) var(--ease);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 80px;
+  min-height: 60px;
+  margin-bottom: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  border-radius: 18px;
+  background: var(--color-rail-compose);
+  color: var(--color-rail-compose-text);
+  box-shadow: var(--shadow-md);
+  font-size: 13px;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.15;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
 }
 
 .compose:hover {
-  transform: scale(1.04);
+  background: var(--color-rail-compose-hover);
+}
+
+.compose:active {
+  transform: scale(0.97);
 }
 
 .compose:focus-visible,
@@ -59,50 +76,79 @@
   align-items: center;
   gap: 2px;
   margin-top: auto;
+  padding-top: var(--space-2);
 }
 
+/* Item: icon in a pill, label below. Hover and active tint only the pill. */
 .item {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   width: 80px;
-  padding: 6px 0 5px;
-  border-radius: 16px;
+  padding: var(--space-1) 0 5px;
+  border-radius: 14px;
   color: var(--color-rail-text);
   font-size: 13px;
-  line-height: 1.1;
+  line-height: 1.15;
   text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease);
 }
 
 .item:hover {
-  background: var(--color-rail-hover);
   color: var(--color-rail-text-active);
 }
 
 .item[aria-current="page"] {
-  background: var(--color-rail-active);
   color: var(--color-rail-text-active);
   font-weight: var(--font-weight-bold);
 }
 
-.icon {
-  position: relative;
-  display: inline-flex;
+/* Active marker on the rail's left edge (the rail padding is 8px). */
+.item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: calc(-1 * var(--space-2));
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-rail-indicator);
 }
 
+.icon {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 30px;
+  border-radius: var(--radius-pill);
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.item:hover .icon {
+  background: var(--color-rail-hover);
+}
+
+.item[aria-current="page"] .icon {
+  background: var(--color-rail-active);
+}
+
+/* Count badge on the pill's top-right corner; the ring in the rail colour cuts it free
+   from the icon and the pill behind it. */
 .badge {
   position: absolute;
-  top: -7px;
-  left: 13px;
-  min-width: 18px;
-  padding: 0 4px;
+  top: -6px;
+  right: -4px;
+  min-width: 20px;
+  padding: 0 5px;
   border-radius: var(--radius-pill);
   background: var(--color-rail-badge);
   color: var(--color-rail-badge-text);
+  box-shadow: 0 0 0 2px var(--color-rail);
   font-size: 11px;
   font-weight: var(--font-weight-bold);
+  font-variant-numeric: lining-nums tabular-nums;
   line-height: 18px;
   text-align: center;
 }
@@ -112,4 +158,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .item[aria-current="page"] .icon {
+    outline: 2px solid Highlight;
+  }
+
+  .badge {
+    border: 1px solid CanvasText;
+  }
 }

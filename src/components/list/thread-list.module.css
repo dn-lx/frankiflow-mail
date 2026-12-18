@@ -139,51 +139,113 @@
   align-self: center;
 }
 
-/* Day headings (Today / Yesterday / Earlier) and the label chips (Taunus green). */
+/* Day headings (Today / Yesterday / Earlier): a quiet band between the rows, its text
+   on the row text edge, so the day breaks stand out when scanning. */
 .groupHead {
   list-style: none;
-  padding: var(--space-3) var(--space-4) var(--space-1);
+  padding: 6px var(--row-x);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
   color: var(--color-text-secondary);
 }
 
-.chips {
+/*
+ * Label chips (Taunus green): one row under the title, scrolled sideways when the labels
+ * do not fit. A cut-off chip at the right edge shows there are more; every chip is a link
+ * in the tab order (focus scrolls it into view), and pointer users get a thin scrollbar.
+ * "nav" and [data-part] outrank the wrap rule in style-scenery.css.
+ */
+.list > nav.chips[data-part] {
   display: flex;
   flex: none;
+  flex-wrap: nowrap;
   gap: var(--space-2);
-  padding: 0 var(--space-4) var(--space-3);
+  padding: var(--space-1) var(--row-x) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
   overflow-x: auto;
-  scrollbar-width: none;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--row-x);
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+@media (hover: hover) {
+  .list > nav.chips[data-part]:hover,
+  .list > nav.chips[data-part]:focus-within {
+    scrollbar-color: var(--color-scrollbar) transparent;
+  }
 }
 
 .labelChipLink {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: 30px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
   text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease);
 }
 
-.labelChipLink:hover {
-  background: var(--color-surface-hover);
+@media (hover: hover) {
+  .labelChipLink:hover {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
-.labelChipLink[aria-current="page"] {
+.labelChipLink[aria-current="page"],
+.labelChipLink[aria-current="page"]:hover {
   border-color: var(--color-accent-solid);
   background: var(--color-accent-solid);
   color: var(--color-on-accent);
 }
 
 .labelChipDot {
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  /* Keeps light swatches visible on the filled (current) chip. */
+  box-shadow: 0 0 0 1px var(--color-surface);
+}
+
+/* Touch: 36px chips with a 44px hit area (the row's padding makes room for it). */
+@media (pointer: coarse) {
+  .list > nav.chips[data-part] {
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+  }
+
+  .labelChipLink {
+    min-height: 36px;
+  }
+
+  .labelChipLink::before {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .labelChipLink[aria-current="page"] {
+    border: 2px solid Highlight;
+  }
 }

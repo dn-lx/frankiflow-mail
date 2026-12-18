@@ -16,9 +16,12 @@
   align-items: center;
   min-height: calc(var(--control-height) + var(--space-1));
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  transition: border-color var(--duration-fast) var(--ease);
+  border-radius: var(--radius-control);
+  background: var(--color-field);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease);
 }
 
 .searchForm:hover {
@@ -27,12 +30,13 @@
 
 .searchForm:focus-within {
   border-color: var(--focus-ring-color);
+  background: var(--color-surface);
   box-shadow: 0 0 0 1px var(--focus-ring-color);
 }
 
 .searchIcon {
   position: absolute;
-  left: var(--space-3);
+  left: var(--space-4);
   color: var(--color-text-muted);
   pointer-events: none;
   transition: color var(--duration-fast) var(--ease);
@@ -47,7 +51,7 @@
   width: 100%;
   min-width: 0;
   min-height: calc(var(--control-height) + 2px);
-  padding: 0 var(--space-2) 0 40px;
+  padding: 0 var(--space-2) 0 44px;
   border: 0;
   background: transparent;
   color: var(--color-text);
@@ -84,6 +88,7 @@
 
 .searchClear {
   margin-right: var(--space-1);
+  border-radius: 50%;
 }
 
 /* Filter chips: single horizontally scrollable row aligned with list padding. */

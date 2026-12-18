@@ -1,11 +1,21 @@
 /* Small markers inside a thread row: dot, counter, flags, label chips and star colour. */
 
+/* Unread dot: in the row's left gutter, centred on line 1, so senders, subjects and
+   previews start on the same edge in read and unread rows. */
 .dot {
-  flex: none;
+  --line1-h: calc(var(--font-size-base) * var(--list-line-height));
+  position: absolute;
+  top: calc(var(--list-row-pad-y) + (var(--line1-h) - 8px) / 2);
+  /* Clear of the open row's 3px bar on phones, where the gutter is only 12px. */
+  left: max(4px, calc((var(--row-x) - 8px) / 2));
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--color-accent);
+  background: var(--color-unread);
+}
+
+:global([data-density="compact"]) .dot {
+  top: calc(var(--space-1) + (var(--line1-h) - 8px) / 2);
 }
 
 /* Message counter: small outlined pill, readable on every row tint. */
@@ -17,7 +27,7 @@
   box-shadow: inset 0 0 0 1px var(--color-border);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   line-height: 18px;
   text-align: center;
   color: var(--color-text-secondary);

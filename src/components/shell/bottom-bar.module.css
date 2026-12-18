@@ -34,8 +34,14 @@
   white-space: nowrap;
 }
 
-.bottomItem:hover {
-  color: var(--color-text);
+@media (hover: hover) {
+  .bottomItem:hover {
+    color: var(--color-text);
+  }
+
+  .bottomItem:not([aria-current="page"]):hover .bottomIcon {
+    background: var(--color-surface-hover);
+  }
 }
 
 .bottomItem:focus-visible {
@@ -43,8 +49,12 @@
 }
 
 .bottomItem[aria-current="page"] {
+  color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+}
+
+.bottomItem[aria-current="page"] .bottomIcon {
   color: var(--color-accent-text);
-  font-weight: var(--font-weight-medium);
 }
 
 /* Icon sits in a pill: tinted when current, a short press shrink on tap. */
@@ -72,15 +82,18 @@
 
 .bottomBadge {
   position: absolute;
-  top: -4px;
-  left: 33px;
-  min-width: 18px;
-  padding: 0 4px;
+  top: -5px;
+  left: 32px;
+  min-width: 20px;
+  padding: 0 5px;
   border-radius: var(--radius-pill);
   background: var(--color-accent-solid);
   color: var(--color-on-accent);
+  /* Ring in the bar colour separates the count from the icon and the pill. */
+  box-shadow: 0 0 0 2px var(--color-surface);
   font-size: 11px;
   font-weight: var(--font-weight-bold);
+  font-variant-numeric: lining-nums tabular-nums;
   line-height: 18px;
   text-align: center;
 }

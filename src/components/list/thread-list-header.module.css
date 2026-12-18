@@ -15,6 +15,13 @@
   background: var(--color-surface);
 }
 
+/* Label chips follow (Taunus green): title and chips read as one block, ruled below the chips. */
+.header:not(.bulk):has(+ nav[data-part="label-chips"]) {
+  min-height: 48px;
+  padding-bottom: 0;
+  border-bottom-color: transparent;
+}
+
 .bulk {
   background: var(--color-accent-subtle);
   gap: 2px;
