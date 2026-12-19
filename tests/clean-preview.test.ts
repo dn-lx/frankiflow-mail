@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPreview } from '../src/lib/backend/supabase/map.ts';
+import { cleanPreview } from '../src/lib/backend/live/map.ts';
 
 describe('cleanPreview', () => {
   it('leaves plain text alone', () => {

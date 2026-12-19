@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Badge, Button } from "@/components/ui";
 import { PasswordField } from "@/components/auth/password-field";
 import "./strings";
-import styles from "./settings-view.module.css";
+import styles from "./settings-styles";
 import type { TranslateVars } from "../../lib/i18n";
 import type { UserSession } from "../../lib/backend/types";
 import type { Mode } from "../../lib/backend";

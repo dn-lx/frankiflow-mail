@@ -1,0 +1,102 @@
+/* The Send row and the draft status. The 1023px breakpoint must match composer-provider.tsx. */
+
+/* Footer: always one row; Send stays visible. */
+.footer {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.footer > * {
+  flex: none;
+}
+
+.sendGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.footer .narrowOnly {
+  display: none;
+}
+
+.status {
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.footer > .status {
+  flex: 1 1 auto;
+}
+
+.statusBusy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+}
+
+.statusRetry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-danger);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statusRetry:hover {
+  background: var(--color-danger-subtle);
+  text-decoration: underline;
+}
+
+/* Phones and tablets: full-screen sheet; minimised windows become bars at the bottom. */
+@media (max-width: 1023px) {
+  .footer {
+    padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 639px) {
+  .footer {
+    gap: var(--space-1);
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
+  }
+}
+
+/* Narrow bars: schedule and templates go into the "⋮" menu. */
+@media (max-width: 479px) {
+  .footer .wideOnly {
+    display: none;
+  }
+
+  .footer .narrowOnly {
+    display: inline-flex;
+  }
+}
+
+/* Touch: at least 44x44 effective targets without making chips and rows taller. */
+@media (pointer: coarse), (max-width: 639px) {
+  .statusRetry {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

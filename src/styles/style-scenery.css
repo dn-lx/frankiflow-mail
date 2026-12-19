@@ -1,0 +1,57 @@
+/* Styles Taunus green, River mist and Evening: scenery on the sign-in page and the
+   style-specific reader. Hooks are data-part attributes, so these rules sit above the
+   module classes without !important. Images are static files in /public/scenes. */
+
+:root[data-style] [data-part="login-page"] {
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: cover;
+}
+
+:root[data-style="mist"] [data-part="login-page"] {
+  background-image: url("/scenes/mist-login.svg");
+}
+:root[data-style="mist"][data-theme="dark"] [data-part="login-page"] {
+  background-image: url("/scenes/mist-login-dark.svg");
+}
+
+:root[data-style="taunus"] [data-part="login-page"] {
+  background-image: url("/scenes/taunus-login.svg");
+  background-position: right bottom;
+  background-size: auto 100%;
+  align-items: flex-start;
+  padding-left: clamp(var(--space-4), 8vw, 140px);
+}
+:root[data-style="taunus"][data-theme="dark"] [data-part="login-page"] {
+  background-image: url("/scenes/taunus-login-dark.svg");
+}
+
+:root[data-style="evening"] [data-part="login-page"] {
+  background-image: url("/scenes/evening-login.svg");
+}
+
+/* The card stays an opaque surface on top of the scenery (no glass, no blur). */
+:root[data-style] [data-part="login-card"] {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md, none);
+}
+
+@media (max-width: 899px) {
+  :root[data-style="taunus"] [data-part="login-page"] {
+    align-items: center;
+    padding-left: var(--space-4);
+    background-position: center bottom;
+    background-size: cover;
+  }
+}
+
+/* Taunus green reader: a calm, centred column with large type. */
+:root[data-style="taunus"] [data-part="reader-body"] > * {
+  width: 100%;
+  max-width: 700px;
+  margin-inline: auto;
+}
+:root[data-style="taunus"] [data-part="reader-subject"] {
+  font-size: var(--font-size-subject);
+  line-height: 1.2;
+}

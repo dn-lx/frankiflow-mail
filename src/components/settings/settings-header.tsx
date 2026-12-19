@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { Badge, Icon } from "@/components/ui";
 import "./strings";
-import styles from "./settings-view.module.css";
+import styles from "./settings-styles";
 import type { MouseEvent } from "react";
 import type { TranslateVars } from "../../lib/i18n";
 

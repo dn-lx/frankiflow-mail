@@ -1,5 +1,7 @@
 # Live contract: what a Supabase-backed client must do to behave like the current app
 
+> **Update 2026-12-13:** the `develop` branch runs on Netlify and Neon only. Mentions of Supabase below describe the previous setup. Current setup: [`neon/README.md`](../../neon/README.md).
+
 Source: `frankiflow-mail` at commit `602972a` (origin/develop, also checked out in
 `frankiflow-mail-worktrees/integration`). Line refs: `app.js:N` = `assets/app.js`,
 `enh.js` = `assets/enhancements.js`, `att.js` = `assets/mail-attachments.js`,

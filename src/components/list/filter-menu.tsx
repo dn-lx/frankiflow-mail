@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui';
 import buttonStyles from '@/components/ui/button.module.css';
 import menuStyles from '@/components/ui/menu.module.css';
 import type { ListFilter } from '@/components/shell/view';
-import styles from './thread-list.module.css';
+import styles from './thread-list-header.module.css';
 
 export interface FilterMenuProps {
   value: ListFilter | undefined;

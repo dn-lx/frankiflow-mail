@@ -1,4 +1,0 @@
-.account-security-section{display:grid;gap:12px}
-.account-login-note{display:grid;gap:3px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.account-login-note small{color:var(--muted);line-height:1.45}
-.account-security-section [data-account-security-status]{min-height:16px;display:block}

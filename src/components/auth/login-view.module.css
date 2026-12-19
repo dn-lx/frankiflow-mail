@@ -264,6 +264,35 @@
   }
 }
 
+/* Glass: the page and card are styled through data-part hooks in styles/glass.css;
+   these are the parts inside the card. */
+:global(:root[data-style="glass"]) .langSwitch {
+  border-color: var(--glass-edge);
+  border-radius: var(--radius-pill);
+  background: var(--glass-hover);
+}
+
+:global(:root[data-style="glass"]) .langBtnActive,
+:global(:root[data-style="glass"]) .langBtnActive:hover {
+  background: var(--glass-action);
+  color: var(--color-on-accent);
+}
+
+:global(:root[data-style="glass"]) .logo {
+  box-shadow: var(--shadow-md);
+}
+
+:global(:root[data-style="glass"]) .demoBanner {
+  border-color: var(--glass-edge);
+  border-radius: var(--radius);
+  background: var(--glass-lit);
+}
+
+:global(:root[data-style="glass"]) .divider::before,
+:global(:root[data-style="glass"]) .divider::after {
+  border-top-color: var(--glass-edge);
+}
+
 /* Language could not be saved: small error under the switch. */
 .langError {
   flex-basis: 100%;

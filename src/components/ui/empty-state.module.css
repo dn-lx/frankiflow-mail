@@ -33,3 +33,32 @@
 .action {
   margin-top: var(--space-3);
 }
+
+/* Scene variant: only used by the reader's "no conversation selected" state. */
+.scene {
+  max-width: 480px;
+  gap: var(--space-1);
+  padding: var(--space-6) var(--space-5);
+}
+
+.art {
+  width: min(100%, 360px);
+  margin-bottom: var(--space-4);
+  color: var(--color-accent-text);
+}
+
+.art > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.scene .title {
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
+}
+
+.scene .text {
+  max-width: 36ch;
+  font-size: var(--font-size-sm);
+}

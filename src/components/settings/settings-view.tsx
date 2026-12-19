@@ -8,7 +8,7 @@ import { useApp } from "@/components/providers/app-provider";
 import { Button, Dialog, useToast } from "@/components/ui";
 import { evaluatePasswordStrength } from "./sanitize";
 import "./strings";
-import styles from "./settings-view.module.css";
+import styles from "./settings-styles";
 import { type SectionId, SECTIONS } from "./sections";
 import { useSettingsData } from "./use-settings-data";
 import { useUnsavedChangesGuard } from "./use-unsaved-changes-guard";

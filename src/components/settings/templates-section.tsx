@@ -4,7 +4,7 @@
 import { Button, EmptyState, Skeleton, TextField } from "@/components/ui";
 import { RichEditor } from "./rich-editor";
 import "./strings";
-import styles from "./settings-view.module.css";
+import styles from "./settings-styles";
 import { stripHtmlPreview } from "./sections";
 import type { TranslateVars } from "../../lib/i18n";
 import type { FormEvent, Dispatch, SetStateAction } from "react";

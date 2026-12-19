@@ -16,8 +16,12 @@ import {
   tokenizeSearch,
   type SearchToken,
 } from '@/lib/mail/search';
-import styles from './app-shell.module.css';
+import shellStyles from './app-shell.module.css';
+import barStyles from './top-bar.module.css';
 import './strings';
+
+// topBar, topBarDemo and helpButton depend on the shell's layout, so they live there.
+const styles = { ...shellStyles, ...barStyles };
 
 const DEBOUNCE_MS = 250;
 

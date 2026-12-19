@@ -1,0 +1,104 @@
+/* The one-line row of a collapsed message. */
+
+/* Full-bleed backgrounds inside the card follow its rounded corners. */
+.collapsedRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--row-pad-y) var(--row-pad-x);
+  border-radius: calc(var(--radius) - 1px);
+  text-align: left;
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.collapsedRow:active {
+  background: var(--color-accent-subtle);
+}
+
+.collapsedSender {
+  flex: 0 0 auto;
+  max-width: 180px;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collapsedPreview {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collapsedAttach {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  display: inline-flex;
+}
+
+.collapsedDate {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.collapsedChevron {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .collapsedRow:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .collapsedRow:hover .collapsedChevron {
+    color: var(--color-text);
+    transform: translateY(1px);
+  }
+
+  .collapsedRow:active {
+    background: var(--color-accent-subtle);
+  }
+}
+
+/* Compact density: tighter collapsed rows, still a comfortable target. */
+:global(:root[data-density="compact"]) .collapsedRow {
+  min-height: 44px;
+}
+
+@media (max-width: 599px) {
+  .collapsedRow {
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .collapsedSender {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+
+  .collapsedRow > :first-child,
+  .collapsedPreview,
+  .collapsedAttach,
+  .collapsedChevron {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapsedRow:hover .collapsedChevron {
+    transform: none;
+  }
+}

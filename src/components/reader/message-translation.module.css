@@ -1,0 +1,94 @@
+/* Translate button, translated text and translation errors. */
+
+.translateBar,
+.translationHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/*
+ * Light inline row under the sender, not a separate slab: no fill, no divider.
+ * Indented by the avatar width so the ghost button's icon lines up with the sender name.
+ */
+.translateBar {
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  margin-left: var(--avatar-size-md);
+  margin-bottom: calc(-1 * var(--space-1));
+}
+
+.translateBar > :global(button) {
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .translateBar > :global(button:hover:not(:disabled)) {
+    color: var(--color-text);
+  }
+}
+
+.translation {
+  margin: var(--space-3) var(--row-pad-x) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  /* Accent edge marks the block as a machine translation. */
+  box-shadow: inset 3px 0 0 var(--color-accent);
+  overflow-wrap: anywhere;
+}
+
+.translationHeader {
+  justify-content: space-between;
+  row-gap: var(--space-1);
+}
+
+.translationNote {
+  margin: var(--space-2) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.translationError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--row-pad-x);
+  background: var(--color-danger-subtle);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 599px) {
+  .translationError {
+    padding-left: var(--space-3);
+    padding-right: var(--space-3);
+  }
+
+  .translateBar {
+    margin-bottom: calc(-1 * var(--space-2));
+  }
+
+  .translateBar :global(button),
+  .translationHeader button,
+  .translationError button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .translation {
+    margin: var(--space-3) var(--space-3) 0;
+    padding: var(--space-3);
+  }
+}
+
+/* Touch: every control in the message reaches 44 px. */
+@media (pointer: coarse) {
+  .translateBar > :global(button) {
+    min-height: 44px;
+  }
+}

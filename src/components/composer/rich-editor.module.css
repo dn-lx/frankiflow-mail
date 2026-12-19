@@ -1,0 +1,171 @@
+/* Toolbar and text area of the writing window. */
+
+/* Editor */
+.editorWrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 200px;
+}
+
+/* One row; scrolls sideways when narrow instead of wrapping. */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: var(--space-1) var(--space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  transition:
+    box-shadow var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease);
+}
+
+.toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Focus indication for the body: a 2px accent line at the top of the body area.
+   The toolbar is sticky, so the line stays visible however far the body is scrolled. */
+.toolbarFocused {
+  border-bottom-color: var(--focus-ring-color);
+  box-shadow: 0 1px 0 var(--focus-ring-color);
+}
+
+.toolButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .toolButton:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+.toolButton[aria-pressed="true"] {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
+}
+
+.editor {
+  flex: 1;
+  min-height: 160px;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height);
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.editor:focus,
+.editor:focus-visible {
+  outline: none;
+}
+
+.editor p,
+.editor div {
+  min-height: 1em;
+}
+
+.editor > :first-child {
+  margin-top: 0;
+}
+
+/* "Nachricht schreiben…" in the empty first paragraph (attribute set by RichEditor). */
+.editor [data-ff-placeholder]::before {
+  content: attr(data-ff-placeholder);
+  float: left;
+  height: 0;
+  color: var(--color-text-muted);
+  pointer-events: none;
+  user-select: none;
+}
+
+.editor ul,
+.editor ol {
+  padding-left: var(--space-6);
+}
+
+.editor blockquote {
+  margin: var(--space-2) 0;
+  padding: 0 0 0 var(--space-3);
+  border-left: 3px solid var(--color-border-strong);
+  color: var(--color-text-secondary);
+}
+
+.editor a {
+  color: var(--color-accent-text);
+}
+
+.editor img {
+  max-width: 100%;
+  height: auto;
+}
+
+.editor table {
+  max-width: 100%;
+  border-collapse: collapse;
+}
+
+.editor pre {
+  white-space: pre-wrap;
+}
+
+/* Signature: its own block below the user's text. */
+.editor [data-ff-signature] {
+  margin-top: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.editor [data-ff-signature]:empty {
+  margin-top: 0;
+}
+
+.editor [data-ff-quote-header] {
+  margin-top: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+/* Touch: at least 44x44 effective targets without making chips and rows taller. */
+@media (pointer: coarse), (max-width: 639px) {
+  .toolButton {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .toolButton {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .toolButton[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+
+  .editor:focus {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .toolbarFocused {
+    border-bottom: 2px solid Highlight;
+  }
+}

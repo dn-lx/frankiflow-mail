@@ -4,13 +4,12 @@ Internal webmail for FrankiFlow team and shared mailboxes.
 
 ## Where things are
 - `src/` Next.js app (static export: no server code, API routes or middleware).
-- `netlify/functions/` server side. `neon/` database rules and setup notes (`neon/README.md`).
-- `supabase/` production backend until production moves to Neon. `legacy/` the old static app.
+- `netlify/functions/` and `netlify/lib/` server side. `neon/` database rules and setup notes (`neon/README.md`).
 - `DESIGN.md` is the source of truth for the look; use the tokens in `src/styles/tokens.css`.
-- `docs/v2/SPEC.md` is the original v2 contract. It predates the Neon move; where they differ, the code and `neon/README.md` win. `README.md` still describes the old app.
+- `docs/v2/SPEC.md` is the original v2 contract. It predates the Neon move; where they differ, the code and `neon/README.md` win.
 
 ## Backend
-`develop` runs on Neon (database branch `develop`). Production still uses Supabase. Do not change production data, secrets or webhooks without the owner's approval.
+`develop` uses the Neon database branch `develop`; production uses `main`. Do not change production data, secrets or webhooks without the owner's approval.
 
 ## Checks
 - `npm run typecheck`

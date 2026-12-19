@@ -1,0 +1,62 @@
+/* Keyboard shortcut help dialog. */
+
+/* ---------- Shortcut help ---------- */
+.helpGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-5) var(--space-6);
+  padding-bottom: var(--space-4);
+}
+
+.helpSection {
+  min-width: 0;
+}
+
+.helpTitle {
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-base);
+}
+
+.helpList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.helpRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.helpKeys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.helpSep {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.helpLabel {
+  margin: 0;
+  color: var(--color-text-secondary);
+  text-align: right;
+}
+
+.helpCode {
+  padding: 2px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}

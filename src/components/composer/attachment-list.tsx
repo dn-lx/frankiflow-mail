@@ -4,7 +4,7 @@
 import { Icon } from "../ui/icon";
 import { IconButton } from "../ui/icon-button";
 import type { ComposeAttachment } from "./types";
-import styles from "./composer.module.css";
+import styles from "./composer-attachments.module.css";
 import { formatSize } from "./composer-helpers";
 import type { TranslateVars, Lang } from "../../lib/i18n";
 

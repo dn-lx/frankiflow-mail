@@ -4,7 +4,7 @@
 import { Select } from "../ui/select";
 import { RecipientInput, type RecipientInputHandle } from "./recipient-input";
 import type { Recipient } from "./types";
-import styles from "./composer.module.css";
+import styles from "./composer-fields.module.css";
 import type { TranslateVars } from "../../lib/i18n";
 import type { Mailbox, MailBackend } from "../../lib/backend/types";
 import type { RefObject, JSX } from "react";

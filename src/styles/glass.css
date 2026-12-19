@@ -1,0 +1,405 @@
+/*
+ * "Glass" (data-style="glass"): the opt-in fourth style. Frosted panes over a bright colour
+ * mesh with bold arcs. It overrides the Taunus tokens from tokens.css and, unlike the other
+ * styles, may use gradients and translucency (the user asked for it; DESIGN.md "no glass"
+ * applies to the other three).
+ *
+ * Every colour of the style lives in this file:
+ *  - --color-* are solid hex values (what text sits on); tests/ui-style.test.ts checks them.
+ *  - --glass-mesh-* and --glass-pane* are the mesh stops and the translucent pane colours; the
+ *    test composites every pane over every mesh stop and checks text on the result.
+ * Components only read these variables (see the "Glass" blocks in the module CSS files).
+ * Blur sits on a few big panes (rail, bars, list, reader, cards), never on a row.
+ * The two dark blocks must stay identical (tests/ui-style.test.ts).
+ */
+
+/* ---------- Light (also the base for shape, type and glass settings) ---------- */
+:root[data-style="glass"] {
+  --radius: 24px;
+  --radius-sm: 14px;
+  --radius-control: 16px;
+  --font-sans: var(--font-figtree), var(--font-fallback);
+  --font-display: var(--font-sans);
+  --font-size-xs: 12px;
+  --font-size-sm: 13.5px;
+  --font-size-base: 15px;
+  --font-size-md: 17px;
+  --font-size-lg: 20px;
+  --font-size-xl: 26px;
+  --font-size-title: 22px;
+  --font-size-subject: 28px;
+  --font-size-reading: 16.5px;
+  --line-height-reading: 1.7;
+  --line-height-tight: 1.25;
+  --font-weight-bold: 650;
+  --sidebar-width: 244px;
+
+  --color-bg: #e3f3f8;
+  --color-surface: #f6fcfe;
+  --color-surface-2: #e4f2f8;
+  --color-surface-hover: #e9f6fa;
+  --color-surface-selected: #d3e8fb;
+  --color-overlay: rgb(10 27 51 / 0.38);
+  --color-text: #0a1b33;
+  --color-text-secondary: #2c4361;
+  --color-text-muted: #3b5270;
+  --color-text-inverse: #ffffff;
+  --color-border: #bcd8e4;
+  --color-border-strong: #5a7a96;
+  --color-accent: #2f6bff;
+  --color-accent-solid: #1a56f0;
+  --color-accent-hover: #1245cc;
+  --color-accent-active: #0e37a6;
+  --color-accent-subtle: #d6e6ff;
+  --color-accent-subtle-hover: #c4dbff;
+  --color-accent-text: #1648d2;
+  --color-on-accent: #ffffff;
+  --color-selection: #b9d4ff;
+  --color-scrollbar: #9bbbd0;
+  --color-scrollbar-hover: #6f93ae;
+  --color-skeleton: #d5e9f1;
+  --color-skeleton-shine: #eaf6fa;
+  --color-paper: #ffffff;
+  --color-field: #f4fbfe;
+  --color-rail: #eaf6fa;
+  --color-rail-hover: #dcedf6;
+  --color-rail-active: #cfe2fb;
+  --color-rail-text: #1f3a5c;
+  --color-rail-text-active: #0a1b33;
+  --color-rail-indicator: #1a56f0;
+  --color-rail-badge: #ff9f73;
+  --color-rail-badge-text: #2b1100;
+  --color-rail-compose: #1a56f0;
+  --color-rail-compose-hover: #1245cc;
+  --color-rail-compose-text: #ffffff;
+  --color-cta: #1a56f0;
+  --color-cta-hover: #1245cc;
+  --color-on-cta: #ffffff;
+  --color-star: #a34a08;
+  --color-unread: #1a56f0;
+  --color-avatar-unread: #1a56f0;
+  --color-on-avatar-unread: #ffffff;
+  --focus-ring-color: #1a56f0;
+
+  --shadow-sm: 0 1px 2px rgb(20 55 120 / 0.1);
+  --shadow-md: 0 10px 28px -8px rgb(20 60 140 / 0.25), 0 1px 2px rgb(20 55 120 / 0.1);
+  --shadow-lg: 0 28px 64px -14px rgb(16 50 130 / 0.38), 0 4px 14px rgb(16 50 130 / 0.12);
+
+  /* Mesh stops (aqua, electric blue, peach, base) and arc colours. */
+  --glass-mesh-base: #e3f3f8;
+  --glass-mesh-a: #8fe3ea;
+  --glass-mesh-b: #86a9ff;
+  --glass-mesh-c: #ffc9a8;
+  --glass-arc-blue: rgb(47 107 255 / 0.3);
+  --glass-arc-peach: rgb(255 160 120 / 0.5);
+  --glass-arc-aqua: rgb(70 215 225 / 0.45);
+  --glass-arc-line: rgb(255 255 255 / 0.75);
+
+  /* Panes: translucent (blurred) and their opaque twins for the fallbacks. */
+  --glass-pane: rgb(255 255 255 / 0.66);
+  --glass-pane-solid: #f1fafd;
+  --glass-card: rgb(255 255 255 / 0.74);
+  --glass-card-solid: #fbfeff;
+  --glass-bar: rgb(255 255 255 / 0.86);
+  --glass-bar-solid: #f6fcfe;
+  --glass-rail: rgb(255 255 255 / 0.5);
+  --glass-hover: rgb(255 255 255 / 0.6);
+  --glass-selected: rgb(255 255 255 / 0.92);
+  --glass-edge: rgb(255 255 255 / 0.85);
+  --glass-edge-soft: rgb(255 255 255 / 0.55);
+  --glass-rim: rgb(20 60 140 / 0.14);
+  --glass-blur: blur(26px) saturate(1.6);
+  --glass-blur-soft: blur(14px) saturate(1.4);
+  --glass-lit: linear-gradient(135deg, rgb(255 255 255 / 0.95), rgb(214 230 255 / 0.8));
+  --glass-action: linear-gradient(160deg, #2f66f7 0%, #1a56f0 55%, #1245cc 100%);
+
+  /* Mesh behind everything: soft aqua / blue / peach blobs plus three bold overlapping arcs,
+     each with a thin lit line next to it (the refracted edge). Size scales with the viewport. */
+  --glass-backdrop:
+    radial-gradient(circle at 4% 106%, transparent 0 40%, var(--glass-arc-blue) 40.4% 49%, transparent 49.4%),
+    radial-gradient(circle at 4% 106%, transparent 0 50.4%, var(--glass-arc-line) 50.6% 51.1%, transparent 51.3%),
+    radial-gradient(circle at 98% -6%, transparent 0 34%, var(--glass-arc-peach) 34.4% 43%, transparent 43.4%),
+    radial-gradient(circle at 98% -6%, transparent 0 44.4%, var(--glass-arc-line) 44.6% 45.1%, transparent 45.3%),
+    radial-gradient(circle at 78% 112%, transparent 0 26%, var(--glass-arc-aqua) 26.4% 31%, transparent 31.4%),
+    radial-gradient(52vmax 44vmax at 12% 8%, var(--glass-mesh-a) 0%, transparent 70%),
+    radial-gradient(48vmax 42vmax at 88% 38%, var(--glass-mesh-c) 0%, transparent 70%),
+    radial-gradient(60vmax 50vmax at 40% 96%, var(--glass-mesh-b) 0%, transparent 72%);
+}
+
+/* ---------- Dark ---------- */
+:root[data-style="glass"][data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #07132a;
+  --color-surface: #0f2140;
+  --color-surface-2: #162b50;
+  --color-surface-hover: #14294d;
+  --color-surface-selected: #1b3566;
+  --color-overlay: rgb(2 8 22 / 0.6);
+  --color-text: #eaf3ff;
+  --color-text-secondary: #bcd0ea;
+  --color-text-muted: #9db5d6;
+  --color-text-inverse: #07132a;
+  --color-border: #26406b;
+  --color-border-strong: #6b8cbd;
+  --color-accent: #6ea6ff;
+  --color-accent-solid: #6ea6ff;
+  --color-accent-hover: #8dbaff;
+  --color-accent-active: #a9ccff;
+  --color-accent-subtle: #1b3566;
+  --color-accent-subtle-hover: #234480;
+  --color-accent-text: #8fb8ff;
+  --color-on-accent: #04112b;
+  --color-selection: #2a4f94;
+  --color-scrollbar: #34568c;
+  --color-scrollbar-hover: #4c72ad;
+  --color-skeleton: #162b50;
+  --color-skeleton-shine: #1f3a6a;
+  --color-paper: #e8edf5;
+  --color-field: #0c1b36;
+  --color-rail: #0f2140;
+  --color-rail-hover: #1a3159;
+  --color-rail-active: #234480;
+  --color-rail-text: #bcd0ea;
+  --color-rail-text-active: #eaf3ff;
+  --color-rail-indicator: #6ea6ff;
+  --color-rail-badge: #ffab80;
+  --color-rail-badge-text: #2b1100;
+  --color-rail-compose: #6ea6ff;
+  --color-rail-compose-hover: #8dbaff;
+  --color-rail-compose-text: #04112b;
+  --color-cta: #6ea6ff;
+  --color-cta-hover: #8dbaff;
+  --color-on-cta: #04112b;
+  --color-star: #ffb287;
+  --color-unread: #6ea6ff;
+  --color-avatar-unread: #6ea6ff;
+  --color-on-avatar-unread: #04112b;
+  --color-danger: #f2958b;
+  --color-danger-hover: #f5aba3;
+  --color-danger-subtle: #3d2523;
+  --color-on-danger: #1b0605;
+  --color-danger-soft-bg: #3d2523;
+  --color-danger-soft-hover: #4f2d2a;
+  --color-danger-soft-text: #fecaca;
+  --color-danger-soft-border: #8c3a37;
+  --color-warning: #e8b45a;
+  --color-warning-subtle: #3a2e17;
+  --color-demo-bg: #3a2e17;
+  --color-demo-text: #f0c674;
+  --color-success: #7bd094;
+  --color-success-subtle: #1b3827;
+  --color-on-success: #06200f;
+  --focus-ring-color: #8fb8ff;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 12px 30px -8px rgb(0 0 0 / 0.55), 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 30px 70px -14px rgb(0 0 0 / 0.7), 0 4px 14px rgb(0 0 0 / 0.35);
+  --glass-mesh-base: #07132a;
+  --glass-mesh-a: #0b4a63;
+  --glass-mesh-b: #1b3fa0;
+  --glass-mesh-c: #6b3a4a;
+  --glass-arc-blue: rgb(80 140 255 / 0.3);
+  --glass-arc-peach: rgb(255 140 110 / 0.3);
+  --glass-arc-aqua: rgb(60 200 215 / 0.28);
+  --glass-arc-line: rgb(190 220 255 / 0.4);
+  --glass-pane: rgb(14 28 56 / 0.62);
+  --glass-pane-solid: #0c1b36;
+  --glass-card: rgb(22 43 80 / 0.7);
+  --glass-card-solid: #10223f;
+  --glass-bar: rgb(12 26 52 / 0.88);
+  --glass-bar-solid: #0c1b36;
+  --glass-rail: rgb(14 28 56 / 0.5);
+  --glass-hover: rgb(130 170 240 / 0.14);
+  --glass-selected: rgb(60 110 210 / 0.3);
+  --glass-edge: rgb(190 220 255 / 0.3);
+  --glass-edge-soft: rgb(190 220 255 / 0.16);
+  --glass-rim: rgb(0 0 0 / 0.4);
+  --glass-lit: linear-gradient(135deg, rgb(60 100 190 / 0.32), rgb(40 70 150 / 0.26));
+  --glass-action: linear-gradient(160deg, #8dbaff 0%, #6ea6ff 55%, #5791f0 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-style="glass"][data-theme="system"] {
+    color-scheme: dark;
+    --color-bg: #07132a;
+    --color-surface: #0f2140;
+    --color-surface-2: #162b50;
+    --color-surface-hover: #14294d;
+    --color-surface-selected: #1b3566;
+    --color-overlay: rgb(2 8 22 / 0.6);
+    --color-text: #eaf3ff;
+    --color-text-secondary: #bcd0ea;
+    --color-text-muted: #9db5d6;
+    --color-text-inverse: #07132a;
+    --color-border: #26406b;
+    --color-border-strong: #6b8cbd;
+    --color-accent: #6ea6ff;
+    --color-accent-solid: #6ea6ff;
+    --color-accent-hover: #8dbaff;
+    --color-accent-active: #a9ccff;
+    --color-accent-subtle: #1b3566;
+    --color-accent-subtle-hover: #234480;
+    --color-accent-text: #8fb8ff;
+    --color-on-accent: #04112b;
+    --color-selection: #2a4f94;
+    --color-scrollbar: #34568c;
+    --color-scrollbar-hover: #4c72ad;
+    --color-skeleton: #162b50;
+    --color-skeleton-shine: #1f3a6a;
+    --color-paper: #e8edf5;
+    --color-field: #0c1b36;
+    --color-rail: #0f2140;
+    --color-rail-hover: #1a3159;
+    --color-rail-active: #234480;
+    --color-rail-text: #bcd0ea;
+    --color-rail-text-active: #eaf3ff;
+    --color-rail-indicator: #6ea6ff;
+    --color-rail-badge: #ffab80;
+    --color-rail-badge-text: #2b1100;
+    --color-rail-compose: #6ea6ff;
+    --color-rail-compose-hover: #8dbaff;
+    --color-rail-compose-text: #04112b;
+    --color-cta: #6ea6ff;
+    --color-cta-hover: #8dbaff;
+    --color-on-cta: #04112b;
+    --color-star: #ffb287;
+    --color-unread: #6ea6ff;
+    --color-avatar-unread: #6ea6ff;
+    --color-on-avatar-unread: #04112b;
+    --color-danger: #f2958b;
+    --color-danger-hover: #f5aba3;
+    --color-danger-subtle: #3d2523;
+    --color-on-danger: #1b0605;
+    --color-danger-soft-bg: #3d2523;
+    --color-danger-soft-hover: #4f2d2a;
+    --color-danger-soft-text: #fecaca;
+    --color-danger-soft-border: #8c3a37;
+    --color-warning: #e8b45a;
+    --color-warning-subtle: #3a2e17;
+    --color-demo-bg: #3a2e17;
+    --color-demo-text: #f0c674;
+    --color-success: #7bd094;
+    --color-success-subtle: #1b3827;
+    --color-on-success: #06200f;
+    --focus-ring-color: #8fb8ff;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-md: 0 12px 30px -8px rgb(0 0 0 / 0.55), 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-lg: 0 30px 70px -14px rgb(0 0 0 / 0.7), 0 4px 14px rgb(0 0 0 / 0.35);
+    --glass-mesh-base: #07132a;
+    --glass-mesh-a: #0b4a63;
+    --glass-mesh-b: #1b3fa0;
+    --glass-mesh-c: #6b3a4a;
+    --glass-arc-blue: rgb(80 140 255 / 0.3);
+    --glass-arc-peach: rgb(255 140 110 / 0.3);
+    --glass-arc-aqua: rgb(60 200 215 / 0.28);
+    --glass-arc-line: rgb(190 220 255 / 0.4);
+    --glass-pane: rgb(14 28 56 / 0.62);
+    --glass-pane-solid: #0c1b36;
+    --glass-card: rgb(22 43 80 / 0.7);
+    --glass-card-solid: #10223f;
+    --glass-bar: rgb(12 26 52 / 0.88);
+    --glass-bar-solid: #0c1b36;
+    --glass-rail: rgb(14 28 56 / 0.5);
+    --glass-hover: rgb(130 170 240 / 0.14);
+    --glass-selected: rgb(60 110 210 / 0.3);
+    --glass-edge: rgb(190 220 255 / 0.3);
+    --glass-edge-soft: rgb(190 220 255 / 0.16);
+    --glass-rim: rgb(0 0 0 / 0.4);
+    --glass-lit: linear-gradient(135deg, rgb(60 100 190 / 0.32), rgb(40 70 150 / 0.26));
+    --glass-action: linear-gradient(160deg, #8dbaff 0%, #6ea6ff 55%, #5791f0 100%);
+  }
+}
+
+/* ---------- The page behind everything ---------- */
+:root[data-style="glass"] {
+  background-color: var(--glass-mesh-base);
+  background-image: var(--glass-backdrop);
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-attachment: fixed;
+}
+
+:root[data-style="glass"] body {
+  background: transparent;
+}
+
+/* The phone bar floats 8px above the edge here, so toasts sit a little higher. */
+:root[data-style="glass"]:has([data-layout="phone"] > nav) {
+  --toast-offset: calc(env(safe-area-inset-bottom) + 57px + 28px);
+}
+
+/* ---------- Sign-in page (hooks from login-view.tsx) ---------- */
+:root[data-style="glass"] [data-part="login-page"] {
+  background: transparent;
+}
+
+:root[data-style="glass"] [data-part="login-card"] {
+  position: relative;
+  border: 1px solid var(--glass-edge);
+  border-radius: 32px;
+  background: var(--glass-card);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    var(--shadow-lg),
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-edge-soft);
+}
+
+/* ---------- Reader and list hooks ---------- */
+:root[data-style="glass"] [data-part="reader-body"] > * {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+:root[data-style="glass"] [data-part="group-head"] {
+  background: transparent;
+  border-bottom: 0;
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Fallbacks: opaque panes, no blur, no mesh ---------- */
+/* ":root:root" and [data-theme] lift these above the dark blocks (0,3,0) on purpose. */
+/* Browsers without backdrop-filter. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root:root[data-style="glass"][data-theme] {
+    --glass-pane: var(--glass-pane-solid);
+    --glass-card: var(--glass-card-solid);
+    --glass-bar: var(--glass-bar-solid);
+    --glass-rail: var(--glass-pane-solid);
+    --glass-blur: none;
+    --glass-blur-soft: none;
+  }
+}
+
+/* The user asked the OS for less transparency, or for more contrast. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root:root[data-style="glass"][data-theme] {
+    --glass-pane: var(--glass-pane-solid);
+    --glass-card: var(--glass-card-solid);
+    --glass-bar: var(--glass-bar-solid);
+    --glass-rail: var(--glass-pane-solid);
+    --glass-blur: none;
+    --glass-blur-soft: none;
+  }
+}
+
+/* Forced colours: system colours only, no mesh, no blur. */
+@media (forced-colors: active) {
+  :root:root[data-style="glass"][data-theme] {
+    --glass-pane: Canvas;
+    --glass-card: Canvas;
+    --glass-bar: Canvas;
+    --glass-rail: Canvas;
+    --glass-hover: Canvas;
+    --glass-selected: Canvas;
+    --glass-edge: CanvasText;
+    --glass-edge-soft: CanvasText;
+    --glass-blur: none;
+    --glass-blur-soft: none;
+    --glass-lit: none;
+    --glass-action: none;
+    --glass-backdrop: none;
+    background-image: none;
+  }
+}

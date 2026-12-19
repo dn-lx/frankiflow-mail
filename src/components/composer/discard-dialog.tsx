@@ -3,7 +3,7 @@
 // Asks before deleting the draft.
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import styles from "./composer.module.css";
+import styles from "./composer-dialogs.module.css";
 import { ConfirmState } from "./composer-form-types";
 import type { Dispatch, SetStateAction } from "react";
 import type { TranslateVars } from "../../lib/i18n";

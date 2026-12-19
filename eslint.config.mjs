@@ -20,7 +20,6 @@ export default defineConfig([
     ".netlify/**",
     "out/**",
     "public/**",
-    "legacy/**",
     "test-results/**",
     "next-env.d.ts",
   ]),

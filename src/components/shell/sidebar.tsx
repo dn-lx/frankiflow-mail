@@ -13,8 +13,11 @@ import { describeError } from '@/lib/i18n';
 import { CreateLabelDialog, DeleteLabelDialog, EditLabelDialog } from './label-dialogs';
 import { FOLDER_ICONS, NAV_FOLDERS, type MailView, type ViewPatch } from './view';
 import type { Counts } from './hooks';
-import styles from './app-shell.module.css';
+import frameStyles from './sidebar.module.css';
+import navStyles from './sidebar-nav.module.css';
 import './strings';
+
+const styles = { ...frameStyles, ...navStyles };
 
 export interface SidebarProps {
   view: MailView;

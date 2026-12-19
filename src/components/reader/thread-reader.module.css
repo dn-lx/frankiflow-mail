@@ -142,16 +142,24 @@
 .threadHeader {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  padding-bottom: var(--space-1);
   min-width: 0;
 }
 
 .subject {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
   color: var(--color-text);
   overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+@media (max-width: 599px) {
+  .subject {
+    font-size: var(--font-size-lg);
+  }
 }
 
 /* Chip row: a little more air between chips and roomier chips than inline badges. */
@@ -184,35 +192,18 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
-  padding: var(--space-1) 0 var(--space-2);
+  padding: var(--space-2) 0 var(--space-3);
 }
 
-.desktopReplyBar > :global(button) {
+/* Reply is the one primary button; Reply all and Forward are quiet secondary buttons. */
+.desktopReplyBar > :global(button):not(:first-child) {
   color: var(--color-text-secondary);
   border-color: var(--color-border-strong);
 }
 
-.desktopReplyBar > :global(button):first-child {
-  color: var(--color-accent-text);
-  border-color: var(--color-accent);
-}
-
-.desktopReplyBar > :global(button):first-child:active:not(:disabled) {
-  background: var(--color-accent-subtle);
-}
-
 @media (hover: hover) {
-  .desktopReplyBar > :global(button):hover:not(:disabled) {
+  .desktopReplyBar > :global(button):not(:first-child):hover:not(:disabled) {
     color: var(--color-text);
-  }
-
-  .desktopReplyBar > :global(button):first-child:hover:not(:disabled) {
-    color: var(--color-accent-text);
-    background: var(--color-accent-subtle);
-  }
-
-  .desktopReplyBar > :global(button):first-child:active:not(:disabled) {
-    background: var(--color-accent-subtle-hover);
   }
 }
 
@@ -316,6 +307,64 @@
     font-weight: var(--font-weight-medium);
     line-height: var(--line-height-tight);
     white-space: nowrap;
+  }
+}
+
+/* ---------- Glass: the toolbar is a floating, more opaque capsule so mail text never shows through ---------- */
+:global(:root[data-style="glass"]) .root {
+  background: transparent;
+}
+
+:global(:root[data-style="glass"]) .toolbar {
+  top: var(--space-2);
+  margin: var(--space-2) var(--space-3) 0;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius);
+  background: var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  backdrop-filter: var(--glass-blur-soft);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 var(--glass-edge);
+}
+
+:global(:root[data-style="glass"]) .divider {
+  background: var(--glass-edge);
+}
+
+:global(:root[data-style="glass"]) .earlier {
+  border-color: var(--color-border-strong);
+  background: var(--glass-hover);
+}
+
+:global(:root[data-style="glass"]) .skeletonCard {
+  border-color: var(--glass-edge);
+  background: var(--glass-card);
+}
+
+@media (max-width: 599px) {
+  :global(:root[data-style="glass"]) .toolbar {
+    margin: var(--space-1) var(--space-2) 0;
+  }
+
+  :global(:root[data-style="glass"]) .phoneBottomBar {
+    margin: 0 var(--space-2) var(--space-2);
+    padding-bottom: var(--space-1);
+    border: 1px solid var(--glass-edge);
+    border-radius: 28px;
+    background: var(--glass-bar);
+    -webkit-backdrop-filter: var(--glass-blur-soft);
+    backdrop-filter: var(--glass-blur-soft);
+    box-shadow: var(--shadow-lg);
+  }
+
+  :global(:root[data-style="glass"]) .phoneAction {
+    background: transparent;
+    border-radius: 22px;
+  }
+
+  :global(:root[data-style="glass"]) .phoneAction:first-child {
+    background: var(--glass-lit);
   }
 }
 

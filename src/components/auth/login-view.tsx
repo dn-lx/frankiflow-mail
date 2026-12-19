@@ -77,8 +77,12 @@ export function LoginView() {
   };
 
   return (
-    <main className={styles.page}>
-      <section className={styles.card} aria-labelledby="login-heading">
+    <main className={styles.page} data-part="login-page">
+      <section
+        className={styles.card}
+        data-part="login-card"
+        aria-labelledby="login-heading"
+      >
         <div className={styles.cardTop}>
           <div className={styles.langSwitch} role="group" aria-label={t('auth.lang.label')}>
             <button

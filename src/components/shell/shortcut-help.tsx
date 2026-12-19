@@ -3,7 +3,7 @@
 import { Fragment } from 'react';
 import { useApp } from '@/components/providers/app-provider';
 import { Dialog } from '@/components/ui';
-import styles from './app-shell.module.css';
+import styles from './shortcut-help.module.css';
 import './strings';
 
 type Keys = string[][]; // alternatives, each a sequence

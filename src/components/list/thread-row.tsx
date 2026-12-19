@@ -10,9 +10,12 @@ import { formatListTime, type Lang } from '@/lib/i18n';
 import { hidesStar, isDeleteForever, primaryActionFor, type BackendMode } from './logic';
 import { buildSnoozeOptions, CustomSnoozeDialog, SnoozeMenu } from './snooze-menu';
 import type { ThreadExtras } from './use-thread-list';
-import styles from './thread-list.module.css';
+import rowStyles from './thread-row.module.css';
+import markStyles from './thread-row-marks.module.css';
 
 export { primaryActionFor } from './logic';
+
+const styles = { ...rowStyles, ...markStyles };
 
 export interface RowCallbacks {
   open: (thread: ThreadSummary, e: MouseEvent | KeyboardEvent) => void;
@@ -254,7 +257,7 @@ function ThreadRowImpl({
           <span className={styles.previewLine}>
             {thread.preview && <span className={styles.preview}>{thread.preview}</span>}
             {shownLabels.length > 0 && (
-              <span className={styles.inlineLabels}>
+              <span className={styles.inlineLabels} data-part="row-labels">
                 {shownLabels.slice(0, 3).map((l) => (
                   <Badge key={l.id} color={l.color} title={l.name} className={`${styles.chip} ${styles.labelChip}`}>
                     <span className={styles.chipText}>{l.name}</span>

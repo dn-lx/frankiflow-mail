@@ -42,6 +42,7 @@ export interface DemoState {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  style: 'taunus',
   theme: 'system',
   density: 'comfortable',
   readingPane: 'right',

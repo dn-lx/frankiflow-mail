@@ -1,0 +1,152 @@
+/* Recipient details and the blocked-images notices of a message. */
+
+.recipientDetails {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--row-pad-x);
+  background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+}
+
+.detailRow {
+  display: flex;
+  column-gap: var(--space-3);
+  row-gap: 0;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.detailLabel {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
+  min-width: 56px;
+}
+
+.detailValue {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+/* Compact single-line privacy bar */
+.privacyBar {
+  display: flex;
+  align-items: center;
+  padding: var(--space-2) var(--row-pad-x);
+  background: var(--color-warning-subtle);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+}
+
+.privacyInline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  color: var(--color-text);
+  min-width: 0;
+}
+
+.privacyInline > svg {
+  flex: 0 0 auto;
+  color: var(--color-warning);
+}
+
+.privacyLabel {
+  color: var(--color-text);
+}
+
+.privacyDot {
+  color: var(--color-text-muted);
+  user-select: none;
+}
+
+.privacyLink,
+.privacyLinkMuted {
+  padding: 2px var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.privacyLink {
+  color: var(--color-accent-text);
+  font-weight: var(--font-weight-bold);
+}
+
+.privacyLinkMuted {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+@media (hover: hover) {
+  .privacyLink:hover {
+    color: var(--color-accent-hover);
+    background: var(--color-surface-hover);
+  }
+
+  .privacyLinkMuted:hover {
+    color: var(--color-text);
+    background: var(--color-surface-hover);
+  }
+}
+
+.privacyBadge {
+  margin-left: var(--space-1);
+}
+
+.privacyCollapsedLine {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--row-pad-x);
+  background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+@media (max-width: 599px) {
+  .recipientDetails,
+  .privacyBar,
+  .privacyCollapsedLine {
+    padding-left: var(--space-3);
+    padding-right: var(--space-3);
+  }
+
+  .privacyBar {
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+
+  .privacyLink,
+  .privacyLinkMuted {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* Touch: every control in the message reaches 44 px. */
+@media (pointer: coarse) {
+  .privacyLink,
+  .privacyLinkMuted {
+    min-height: 44px;
+  }
+
+  .privacyLink,
+  .privacyLinkMuted {
+    display: inline-flex;
+    align-items: center;
+  }
+}

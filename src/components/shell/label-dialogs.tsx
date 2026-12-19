@@ -5,7 +5,7 @@ import { useApp } from '@/components/providers/app-provider';
 import { Button, Dialog, TextField, useToast } from '@/components/ui';
 import type { Label } from '@/lib/backend/types';
 import { describeError } from '@/lib/i18n';
-import styles from './app-shell.module.css';
+import styles from './label-dialogs.module.css';
 import './strings';
 
 export const LABEL_COLORS: readonly { id: string; color: string }[] = [

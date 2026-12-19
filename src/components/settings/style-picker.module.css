@@ -1,0 +1,152 @@
+/* The style choice in Settings > Appearance: three radio cards with a small preview. */
+
+.picker {
+  min-width: 0;
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.hint {
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-3);
+}
+
+.option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.option:hover {
+  border-color: var(--color-border-strong);
+}
+
+.option:has(.radio:checked) {
+  border-color: var(--color-accent-solid);
+  background: var(--color-accent-subtle);
+}
+
+.option:has(.radio:focus-visible) {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.radio {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.optionName {
+  font-weight: var(--font-weight-bold);
+}
+
+.optionText {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Mini screen: nav, list and reader in the colours of the style (fixed, whatever the current style). */
+.preview {
+  --pv-bg: #edf1e8;
+  --pv-nav: #2c4e43;
+  --pv-card: #fbfcf9;
+  --pv-line: #cbd6c8;
+  display: grid;
+  grid-template-columns: 18% 38% 1fr;
+  gap: 5px;
+  height: 76px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--pv-bg);
+}
+
+.preview[data-preview="mist"] {
+  --pv-bg: #e4edee;
+  --pv-nav: #ffffff;
+  --pv-card: #ffffff;
+  --pv-line: #d3e0e2;
+}
+
+.preview[data-preview="evening"] {
+  --pv-bg: #10232c;
+  --pv-nav: #182f3a;
+  --pv-card: #182f3a;
+  --pv-line: #284450;
+}
+
+/* Glass: a mini mesh with two arcs; translucent white tiles with lit edges (fixed colours). */
+.preview[data-preview="glass"] {
+  --pv-bg:
+    radial-gradient(circle at 0% 110%, transparent 0 46%, rgb(47 107 255 / 0.35) 47% 62%, transparent 63%),
+    radial-gradient(circle at 100% -10%, transparent 0 40%, rgb(255 160 120 / 0.55) 41% 56%, transparent 57%),
+    radial-gradient(70% 90% at 15% 10%, #8fe3ea, transparent 70%),
+    radial-gradient(60% 80% at 90% 80%, #86a9ff, transparent 70%), #e3f3f8;
+  --pv-nav: rgb(255 255 255 / 0.55);
+  --pv-card: rgb(255 255 255 / 0.7);
+  --pv-line: #ffffff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7);
+}
+
+.preview[data-preview="glass"] .pvNav {
+  border-radius: 12px;
+}
+
+.preview[data-preview="glass"] .pvList,
+.preview[data-preview="glass"] .pvRead {
+  border-radius: 10px;
+  box-shadow: 0 6px 12px -6px rgb(20 60 140 / 0.35);
+}
+
+.preview[data-preview="evening"] {
+  grid-template-columns: 1fr;
+  grid-template-rows: 14px 1fr;
+}
+
+.preview[data-preview="evening"] .pvNav {
+  border-radius: 6px;
+}
+
+.preview[data-preview="evening"] .pvList {
+  display: none;
+}
+
+.pvNav {
+  border-radius: 8px;
+  background: var(--pv-nav);
+  border: 1px solid var(--pv-line);
+}
+
+.preview[data-preview="taunus"] .pvNav {
+  border-color: transparent;
+}
+
+.pvList,
+.pvRead {
+  border-radius: 8px;
+  background: var(--pv-card);
+  border: 1px solid var(--pv-line);
+}
