@@ -78,7 +78,7 @@ export function withLinks({ text, html }, links, availableAt) {
   const textBlock = [heading, ...links.map(link => `- ${oneLine(link.filename)} (${megabytes(link.size)}): ${link.url}`)].join("\n");
   const htmlBlock = `<div style="margin-top:16px"><p>${escapeHtml(heading)}</p><ul>${links.map(link =>
     `<li><a href="${escapeHtml(link.url)}">${escapeHtml(oneLine(link.filename))}</a> (${megabytes(link.size)})</li>`).join("")}</ul></div>`;
-  const end = html ? html.toLowerCase().lastIndexOf("</body") : -1;
+  const end = html ? html.search(/<\/body\s*>/i) : -1;
   return {
     text: text ? `${text}\n\n${textBlock}` : html ? text : textBlock,
     html: html && (end < 0 ? html + htmlBlock : html.slice(0, end) + htmlBlock + html.slice(end)),

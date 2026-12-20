@@ -63,6 +63,19 @@ async function readAll(s: ReturnType<typeof setup>, token: string) {
 }
 
 describe('createShare', () => {
+  it('uses the deployed URL without build-only variables', async () => {
+    const s = setup(bytesOf(10));
+    const url = 'https://develop--frankiflow-mail.netlify.app/api/send-mail';
+    const deps = { ...s.deps(), env: undefined, url };
+    const link = await createShare({ path: PATH, filename: 'a.bin', size: 10 }, deps);
+    assert.equal(new URL(link).origin, new URL(url).origin);
+    const open = (host: string) => handleDownload(new Request(host + '/api/file-download', {
+      method: 'POST', body: JSON.stringify({ token: s.fragmentToken(link) }),
+    }), deps);
+    assert.equal((await open(new URL(url).origin)).status, 200);
+    assert.equal((await open('https://mail.frankiflow.de')).status, 404);
+    assert.equal((await open('https://unknown.example')).status, 404);
+  });
   it('returns a canonical link with the token only in the fragment', async () => {
     for (const [vars, origin] of [[PROD, 'https://mail.frankiflow.de'], [DEV, 'https://develop--frankiflow-mail.netlify.app']] as const) {
       const s = setup(bytesOf(10), { ...vars });

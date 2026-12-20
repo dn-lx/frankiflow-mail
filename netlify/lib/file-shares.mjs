@@ -20,8 +20,19 @@ const ENVIRONMENTS = {
   develop: 'https://develop--frankiflow-mail.netlify.app',
 };
 
-// Which deploy this is, from the trusted Netlify environment (never from a request). Null = no links.
-export function shareEnvironment(env = name => process.env[name]) {
+// Functions do not inherit BRANCH or CONTEXT at runtime. Match the request URL
+// against the two canonical deployments, never a caller-provided Origin header.
+function deployment(url) {
+  const origin = new URL(url).origin;
+  if (origin === ENVIRONMENTS.production || origin === 'https://main--frankiflow-mail.netlify.app') return 'production';
+  if (origin === ENVIRONMENTS.develop) return 'develop';
+  return null;
+}
+export function shareEnvironment(env, url) {
+  if (!env) {
+    const name = url && deployment(url);
+    return name ? { name, origin: ENVIRONMENTS[name] } : null;
+  }
   const site = env('SITE_NAME');
   if (site && site !== SITE_NAME) return null;
   const context = env('CONTEXT');
@@ -48,7 +59,7 @@ async function defaultStore(name) {
 function defaults(deps = {}) {
   let shares; let files;
   return {
-    env: deps.env || (name => process.env[name]),
+    env: deps.env,
     now: deps.now || Date.now,
     random: deps.random || randomBytes,
     shares: deps.shares || { get: async (...a) => (shares ||= await defaultStore(SHARES_STORE)).get(...a),
@@ -62,7 +73,7 @@ function defaults(deps = {}) {
 // Returns the full link. Call it from the server only, after the file is archived.
 export async function createShare({ path, filename, size, availableAt } = {}, deps) {
   const d = defaults(deps);
-  const environment = shareEnvironment(d.env);
+  const environment = shareEnvironment(d.env, deps?.url);
   if (!environment) throw new Error('Download links are not available in this environment');
   if (!isSafePath(path)) throw new Error('Invalid file path');
   if (!Number.isSafeInteger(size) || size < 0) throw new Error('Invalid file size');
@@ -82,25 +93,16 @@ const headers = (extra = {}) => ({
   'x-content-type-options': 'nosniff', ...extra,
 });
 
-// Splits the file into stored parts the first time a link is opened, so each later request reads
-// one part instead of the whole file again.
+// One bounded warm-instance cache avoids persisting another copy of a private
+// file. Every part still requires a current, unexpired share in the store.
+let recent;
 async function prepare(d, key, record) {
-  if (Number.isSafeInteger(record.parts)) return record;
-  if (!isSafePath(record.path)) return null;
+  if (recent?.key === key && recent.until > d.now()) return recent;
   const bytes = await d.files.get(record.path, { type: 'arrayBuffer' });
-  if (!bytes) return null;
-  const parts = Math.ceil(bytes.byteLength / PART_BYTES);
-  for (let i = 0; i < parts; i++) await d.shares.set(`${key}/p${i}`, bytes.slice(i * PART_BYTES, (i + 1) * PART_BYTES));
-  const ready = { ...record, size: bytes.byteLength, parts };
-  await d.shares.set(key, JSON.stringify(ready));
-  return ready;
-}
-
-async function expire(d, key, record) {
-  try {
-    for (let i = 0; i < (record.parts || 0); i++) await d.shares.delete(`${key}/p${i}`);
-    await d.shares.delete(key);
-  } catch { /* the link stays expired either way */ }
+  if (!bytes || bytes.byteLength !== record.size) return null;
+  recent = { key, bytes, parts: Math.ceil(bytes.byteLength / PART_BYTES),
+    until: Math.min(record.expiresAt, d.now() + 60_000) };
+  return recent;
 }
 
 // POST /api/file-download, body {"token"} -> {filename,size,parts,partSize}; {"token","part":n} -> bytes.
@@ -121,23 +123,24 @@ export async function handleDownload(request, deps) {
 
   try {
     const d = defaults(deps);
-    const environment = shareEnvironment(d.env);
+    const environment = shareEnvironment(d.env, request.url);
     if (!environment) return json({ error: 'invalid' }, 404);
     const key = `${environment.name}/${hashOf(token)}`;
     const raw = await d.shares.get(key, { type: 'json' });
     const now = d.now();
     if (!raw || !isSafePath(raw.path) || !(now >= raw.availableAt)) return json({ error: 'invalid' }, 404);
     if (now >= raw.expiresAt) {
-      await expire(d, key, raw);
+      await d.shares.delete(key).catch(() => {});
       return json({ error: 'expired' }, 410);
     }
     const record = await prepare(d, key, raw);
+    if (d.now() >= raw.expiresAt) return json({ error: 'expired' }, 410);
     if (!record) return json({ error: 'unavailable' }, 404);
     if (part === undefined) {
-      return json({ filename: record.filename, size: record.size, parts: record.parts, partSize: PART_BYTES }, 200);
+      return json({ filename: raw.filename, size: raw.size, parts: record.parts, partSize: PART_BYTES }, 200);
     }
     if (part >= record.parts) return json({ error: 'request' }, 400);
-    const bytes = await d.shares.get(`${key}/p${part}`, { type: 'arrayBuffer' });
+    const bytes = record.bytes.slice(part * PART_BYTES, (part + 1) * PART_BYTES);
     if (!bytes) return json({ error: 'unavailable' }, 404);
     return new Response(bytes, { status: 200, headers: headers({
       'content-type': 'application/octet-stream', 'content-length': String(bytes.byteLength) }) });

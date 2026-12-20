@@ -14,14 +14,14 @@ export function AttachmentList({
   attachments,
   lang,
   removeAttachment,
-  inlineBytes = 0,
+  inlineBytes,
 }: {
   t: (key: string, vars?: TranslateVars | undefined) => string;
   attachments: ComposeAttachment[];
   lang: Lang;
   removeAttachment: (id: string) => void;
   /** Decoded size of the images in the text: they use up room in the mail too. */
-  inlineBytes?: number;
+  inlineBytes: number;
 }) {
   // Files too large for the mail itself go out as download links: say so before sending.
   const linked = new Set(

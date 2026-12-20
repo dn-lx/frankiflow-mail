@@ -81,7 +81,7 @@
       if (buffer.byteLength !== expected) throw 'error';
       return buffer;
     }).catch(function (code) {
-      if (code === 'error' && attempt < 2) {
+      if (!['invalid', 'expired', 'unavailable'].includes(code) && attempt < 2) {
         return new Promise(function (resolve) { setTimeout(resolve, 500 * (attempt + 1)); })
           .then(function () { return fetchPart(index, attempt + 1); });
       }

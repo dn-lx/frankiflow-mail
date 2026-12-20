@@ -48,13 +48,13 @@ export default async (request) => {
   try {
     if (staging || (request.method === 'POST' && upload !== null)) {
       // Only an active mail user may stage files (the row is visible to its own user only when active).
-      const active = await client.from('frankiflow_mail_users').select('user_id').eq('user_id', user.id);
+      const active = await client.from('frankiflow_mail_users').select('user_id').eq('user_id', user.id).eq('active', true);
       if (active.error || !active.data?.length) return failure('Unauthorized', 403);
     }
     if (staging) {
       if (Number(request.headers.get('content-length') || 0) > CHUNK_SIZE) return failure('Part too large', 413);
       const bytes = new Uint8Array(await request.arrayBuffer());
-      await putPart(user.id, stage, Number(query.get('index') ?? NaN), Number(query.get('total') ?? NaN), bytes);
+      await putPart(user.id, stage, Number(query.get('index') || NaN), Number(query.get('total') || NaN), bytes);
       return Response.json({ ok: true });
     }
     if (request.method === 'GET') {
@@ -75,10 +75,11 @@ export default async (request) => {
       return reply(await files.remove([path]));
     }
     if (request.method !== 'POST') return failure('Method not allowed', 405);
+    recent = undefined;
     if (from) return reply(await files.copy(from, path));
     const contentType = request.headers.get('content-type') || 'application/octet-stream';
     if (upload !== null) {
-      const bytes = await takeUpload(user.id, upload, Number(query.get('size') ?? NaN));
+      const bytes = await takeUpload(user.id, upload, Number(query.get('size') || NaN));
       return reply(await files.upload(path, bytes, { contentType }));
     }
     const bytes = await request.arrayBuffer();

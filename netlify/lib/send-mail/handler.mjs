@@ -69,7 +69,7 @@ async function readJsonBody(req, maxBytes, tooLargeCode) {
 }
 // Builds the request handler. The outside services are passed in, so tests can fake them.
 export function createHandler({ createClient, Resend, env, fetchImpl = fetch, logger = console,
-  takeUpload = takeStagedUpload, createShare = createFileShare }) {
+  takeUpload = takeStagedUpload, createShare }) {
   return async (req) => {
     const origin = req.headers.get("Origin");
     const cors = { "Access-Control-Allow-Origin": allowedOrigins.has(origin) ? origin : "https://develop--frankiflow-mail.netlify.app",
@@ -200,7 +200,8 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
       // Every file is archived, linked or not; links point at these archived copies.
       const records = await archiveFiles(client, row, files);
       const availableAt = scheduledAt ? scheduledAt.getTime() : Date.now();
-      const links = await createLinks(files, records, linked, availableAt, createShare);
+      const links = await createLinks(files, records, linked, availableAt,
+        createShare ?? (file => createFileShare(file, { url: req.url })));
       const outgoing = withLinks({ text, html }, links, availableAt);
       const attached = files.filter(file => !linked.has(file)).map(({ filename, content, contentType, contentId, bytes }) =>
         ({ filename, content: content ?? toBase64(bytes), contentType, ...(contentId ? { contentId } : {}) }));
