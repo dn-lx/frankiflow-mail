@@ -1,9 +1,15 @@
 // The server logic for sending mail, run by netlify/functions/send-mail.mjs. It checks the
-// user, keeps a safety copy, sends through Resend, and can also cancel a scheduled mail.
+// user, keeps a safety copy, sends through Resend (the largest files as expiring download
+// links when needed), and can also cancel a scheduled mail.
 
 import { BUCKET, HttpError, archiveFiles, checked, cleanText, decodeAttachments, recoverAttachments } from "./attachments.mjs";
+import { createLinks, linkedFiles, resolveUploads, toBase64, withLinks } from "./large-files.mjs";
 
 export { decodeAttachments, recoverAttachments } from "./attachments.mjs";
+
+// Loaded on first use, so mail without staged files does not depend on these modules.
+const takeStagedUpload = async (...args) => (await import("../upload-parts.mjs")).takeUpload(...args);
+const createFileShare = async (...args) => (await import("../file-shares.mjs")).createShare(...args);
 
 const MAX_BODY_BYTES = 25 * 1024 * 1024;
 const MAX_RECIPIENTS = 50;
@@ -62,7 +68,8 @@ async function readJsonBody(req, maxBytes, tooLargeCode) {
   return parsed;
 }
 // Builds the request handler. The outside services are passed in, so tests can fake them.
-export function createHandler({ createClient, Resend, env, fetchImpl = fetch, logger = console }) {
+export function createHandler({ createClient, Resend, env, fetchImpl = fetch, logger = console,
+  takeUpload = takeStagedUpload, createShare = createFileShare }) {
   return async (req) => {
     const origin = req.headers.get("Origin");
     const cors = { "Access-Control-Allow-Origin": allowedOrigins.has(origin) ? origin : "https://develop--frankiflow-mail.netlify.app",
@@ -147,6 +154,8 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
       if (scheduledAt && Number.isNaN(scheduledAt.getTime())) throw new HttpError("Invalid schedule time");
       if (scheduledAt && scheduledAt.getTime() < Date.now() + 60000) throw new HttpError("Scheduled time must be at least one minute in the future");
       const attachments = decodeAttachments(body.attachments);
+      // Rejects inline images that can never fit before anything is taken or stored.
+      linkedFiles(attachments);
       let account;
       const fromAddress = cleanEmail(body.fromAddress);
       if (fromAddress) {
@@ -166,6 +175,9 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
       const apiKey = env("RESEND_API_KEY");
       if (!apiKey) throw new HttpError("RESEND_API_KEY is not configured yet", 503);
       const resend = new Resend(apiKey);
+      // Staged uploads are taken only now: after sign-in, sender permission and every size check.
+      const files = await resolveUploads(attachments, user.id, takeUpload);
+      const linked = linkedFiles(files);
       replyMessageId = cleanText(body.in_reply_to, 500).trim();
       if (replyMessageId && !(replyMessageId.startsWith("<") && replyMessageId.endsWith(">"))) {
         // Two exact filters avoid treating a provider ID as PostgREST filter syntax.
@@ -185,15 +197,21 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
         preview: text.replace(/\s+/g, " ").slice(0, 180), is_read: true, has_attachments: attachments.length > 0 };
       checked(await client.from("frankiflow_mail_messages").insert(row));
       staged = row;
-      await archiveFiles(client, row, attachments);
+      // Every file is archived, linked or not; links point at these archived copies.
+      const records = await archiveFiles(client, row, files);
+      const availableAt = scheduledAt ? scheduledAt.getTime() : Date.now();
+      const links = await createLinks(files, records, linked, availableAt, createShare);
+      const outgoing = withLinks({ text, html }, links, availableAt);
+      const attached = files.filter(file => !linked.has(file)).map(({ filename, content, contentType, contentId, bytes }) =>
+        ({ filename, content: content ?? toBase64(bytes), contentType, ...(contentId ? { contentId } : {}) }));
       const headers = replyMessageId ? { "In-Reply-To": replyMessageId, References: replyMessageId } : undefined;
       deliveryAttempted = true;
       const sendResult = await resend.emails.send({ from: `${row.from_name} <${row.from_address}>`,
         // Resend requires `to`; a Cc/Bcc-only message goes to the sender's own address.
         to: to.length ? to : [row.from_address],
         cc: cc.length ? cc : undefined, bcc: bcc.length ? bcc : undefined, replyTo: row.from_address, subject,
-        text: text || (html ? undefined : " "), html, scheduledAt: scheduledAt?.toISOString(),
-        attachments: attachments.length ? attachments.map(({ bytes, ...file }) => file) : undefined, headers,
+        text: outgoing.text || (outgoing.html ? undefined : " "), html: outgoing.html, scheduledAt: scheduledAt?.toISOString(),
+        attachments: attached.length ? attached : undefined, headers,
         tags: [{ name: "app", value: "frankiflow-mail" }, { name: "environment", value: origin === "https://mail.frankiflow.de" ? "production" : origin === "https://v2--frankiflow-mail.netlify.app" ? "v2" : "develop" }],
       }, { idempotencyKey: `frankiflow-mail:${id}` });
       if (sendResult.error) {
@@ -225,7 +243,7 @@ export function createHandler({ createClient, Resend, env, fetchImpl = fetch, lo
         } catch { logger.warn("Thread counters could not be updated after delivery."); }
       }
       return json({ ok: true, id: sent.id, thread_id: threadId, from: row.from_address, message_id: internetMessageId,
-        mail_message_id: id, scheduled_at: scheduledAt?.toISOString() || null, attachments_archived: attachments.length });
+        mail_message_id: id, scheduled_at: scheduledAt?.toISOString() || null, attachments_archived: attachments.length, attachments_linked: links.length });
     } catch (error) {
       const category = error instanceof HttpError ? "request"
         : delivered ? "post_delivery"
