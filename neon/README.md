@@ -30,8 +30,8 @@ Production uses the database branch `main`.
 - Changing the password in the app returns an error.
 - Attachment limits in the composer: 50 MiB per file, 60 MiB together, 14 files (images in the text count).
   Netlify requests are limited to about 6 MB, so when the files together are over 2 MiB, they are staged
-  (uploaded in parts) before sending and the send request carries only their ids. Saving a draft with a
-  file over about 6 MB is not covered by this.
+  (uploaded in parts) before sending and the send request carries only their ids. Large draft files use the same chunked upload.
+  Sent files stay in the private attachment store. A download link grants access to that file for seven days from the send time.
 - Of the files, the largest are sent as download links (anyone with the link can download them for seven
   days) once more than 39,000,000 base64 characters of attachments would go into one mail; the composer
   warns before sending, other files are sent normally.

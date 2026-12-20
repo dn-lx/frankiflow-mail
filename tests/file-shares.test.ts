@@ -6,8 +6,8 @@ import { createShare, handleDownload, shareEnvironment, PART_BYTES, SHARE_TTL_MS
 const DAY = 24 * 60 * 60 * 1000;
 const T0 = Date.UTC(2026, 11, 20, 12);
 const PATH = '11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222/att-big_file.bin';
-const PROD = { SITE_NAME: 'frankiflow-mail', CONTEXT: 'production', BRANCH: 'main' };
-const DEV = { SITE_NAME: 'frankiflow-mail', CONTEXT: 'branch-deploy', BRANCH: 'develop' };
+const PROD = 'https://mail.frankiflow.de';
+const DEV = 'https://develop--frankiflow-mail.netlify.app';
 
 // A Blobs-like store kept in memory. Counts reads so tests can check how often the file is read.
 function fakeStore(initial: Record<string, ArrayBuffer> = {}) {
@@ -33,13 +33,13 @@ function bytesOf(length: number) {
   return bytes;
 }
 
-function setup(file: Uint8Array | null, envVars: Record<string, string> = PROD, clock = { now: T0 }) {
+function setup(file: Uint8Array | null, origin = PROD, clock = { now: T0 }) {
   const shares = fakeStore();
   const files = fakeStore(file ? { [PATH]: file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer } : {});
-  const deps = (vars = envVars) => ({ env: (name: string) => vars[name], now: () => clock.now, shares, files });
+  const deps = (url = origin) => ({ url, now: () => clock.now, shares, files });
   const fragmentToken = (link: string) => new URL(link).hash.slice(1);
-  const open = (token: unknown, part?: number, init: { method?: string; headers?: Record<string, string>; vars?: Record<string, string> } = {}) =>
-    handleDownload(new Request('https://mail.frankiflow.de/api/file-download', {
+  const open = (token: unknown, part?: number, init: { method?: string; headers?: Record<string, string>; vars?: string } = {}) =>
+    handleDownload(new Request((init.vars ?? origin) + '/api/file-download', {
       method: init.method || 'POST', headers: init.headers,
       body: (init.method || 'POST') === 'POST' ? JSON.stringify({ token, part }) : undefined,
     }), deps(init.vars));
@@ -66,7 +66,7 @@ describe('createShare', () => {
   it('uses the deployed URL without build-only variables', async () => {
     const s = setup(bytesOf(10));
     const url = 'https://develop--frankiflow-mail.netlify.app/api/send-mail';
-    const deps = { ...s.deps(), env: undefined, url };
+    const deps = { ...s.deps(), url };
     const link = await createShare({ path: PATH, filename: 'a.bin', size: 10 }, deps);
     assert.equal(new URL(link).origin, new URL(url).origin);
     const open = (host: string) => handleDownload(new Request(host + '/api/file-download', {
@@ -76,9 +76,29 @@ describe('createShare', () => {
     assert.equal((await open('https://mail.frankiflow.de')).status, 404);
     assert.equal((await open('https://unknown.example')).status, 404);
   });
+  it('maps the main alias to production and rechecks the archive when the cache expires', async () => {
+    const s = setup(bytesOf(10));
+    const link = await createShare({ path: PATH, filename: 'a.bin', size: 10 }, s.deps('https://main--frankiflow-mail.netlify.app'));
+    assert.equal(new URL(link).origin, PROD);
+    const token = s.fragmentToken(link);
+    assert.equal((await s.open(token)).status, 200);
+    assert.equal((await s.open(token, 0)).status, 200);
+    assert.equal(s.files.reads.length, 1);
+    s.clock.now += 60_000;
+    assert.equal((await s.open(token, 0)).status, 200);
+    assert.equal(s.files.reads.length, 2);
+    s.clock.now += SHARE_TTL_MS - 60_001;
+    const deps = s.deps();
+    deps.files.get = async () => { s.clock.now++; return new ArrayBuffer(10); };
+    const response = await handleDownload(new Request(PROD + '/api/file-download', {
+      method: 'POST', body: JSON.stringify({ token, part: 0 }),
+    }), deps);
+    assert.equal(response.status, 410);
+  });
+
   it('returns a canonical link with the token only in the fragment', async () => {
     for (const [vars, origin] of [[PROD, 'https://mail.frankiflow.de'], [DEV, 'https://develop--frankiflow-mail.netlify.app']] as const) {
-      const s = setup(bytesOf(10), { ...vars });
+      const s = setup(bytesOf(10), vars);
       const link = await createShare({ path: PATH, filename: 'a.bin', size: 10 }, s.deps());
       const url = new URL(link);
       assert.equal(url.origin, origin);
@@ -111,11 +131,8 @@ describe('createShare', () => {
 
   it('refuses environments that are neither production nor develop', async () => {
     const s = setup(null);
-    for (const vars of [
-      {}, { ...PROD, CONTEXT: 'deploy-preview' }, { ...PROD, BRANCH: 'develop' }, { ...DEV, BRANCH: 'feature' },
-      { ...DEV, CONTEXT: 'production' }, { ...PROD, SITE_NAME: 'other-site' },
-    ]) {
-      assert.equal(shareEnvironment((n: string) => (vars as Record<string, string>)[n]), null);
+    for (const vars of ['https://unknown.example', 'https://mail.frankiflow.de.evil.example', 'http://mail.frankiflow.de']) {
+      assert.equal(shareEnvironment(vars), null);
       await assert.rejects(createShare({ path: PATH, filename: 'a', size: 1 }, s.deps(vars)));
     }
     assert.equal(s.shares.map.size, 0);
@@ -190,7 +207,7 @@ describe('download', () => {
     const dev = s.fragmentToken(await createShare({ path: PATH, filename: 'a.bin', size: 10 }, s.deps(DEV)));
     assert.equal((await s.open(dev, undefined, { vars: DEV })).status, 200);
     assert.equal((await s.open(dev, undefined, { vars: PROD })).status, 404);
-    assert.equal((await s.open(dev, undefined, { vars: { ...PROD, CONTEXT: 'deploy-preview' } })).status, 404);
+    assert.equal((await s.open(dev, undefined, { vars: 'https://preview.example' })).status, 404);
   });
 
   it('expires strictly at seven days and not before availableAt', async () => {

@@ -9,7 +9,6 @@ export const SHARE_TTL_MS = SHARE_DAYS * 24 * 60 * 60 * 1000;
 export const PART_BYTES = 3 * 1024 * 1024;
 export const SHARES_STORE = 'frankiflow-mail-file-shares';
 const FILES_STORE = 'frankiflow-mail-attachments'; // see neon.mjs
-const SITE_NAME = 'frankiflow-mail';
 const TOKEN = /^[A-Za-z0-9_-]{43}$/; // 32 bytes, base64url
 const SEGMENT = /^[A-Za-z0-9._-]+$/;
 
@@ -28,18 +27,9 @@ function deployment(url) {
   if (origin === ENVIRONMENTS.develop) return 'develop';
   return null;
 }
-export function shareEnvironment(env, url) {
-  if (!env) {
-    const name = url && deployment(url);
-    return name ? { name, origin: ENVIRONMENTS[name] } : null;
-  }
-  const site = env('SITE_NAME');
-  if (site && site !== SITE_NAME) return null;
-  const context = env('CONTEXT');
-  const branch = env('BRANCH');
-  const name = context === 'production' && branch === 'main' ? 'production'
-    : context === 'branch-deploy' && branch === 'develop' ? 'develop' : null;
-  return name && { name, origin: ENVIRONMENTS[name] };
+export function shareEnvironment(url) {
+  const name = url && deployment(url);
+  return name ? { name, origin: ENVIRONMENTS[name] } : null;
 }
 
 // Archive storage paths are plain slash separated names: no empty, "." or ".." segment, no backslash.
@@ -59,7 +49,6 @@ async function defaultStore(name) {
 function defaults(deps = {}) {
   let shares; let files;
   return {
-    env: deps.env,
     now: deps.now || Date.now,
     random: deps.random || randomBytes,
     shares: deps.shares || { get: async (...a) => (shares ||= await defaultStore(SHARES_STORE)).get(...a),
@@ -69,11 +58,11 @@ function defaults(deps = {}) {
   };
 }
 
-// deps (tests only): env(name), now(), random(n), shares and files stores with get/set/delete.
+// deps (tests only): now(), random(n), shares and files stores with get/set/delete.
 // Returns the full link. Call it from the server only, after the file is archived.
 export async function createShare({ path, filename, size, availableAt } = {}, deps) {
   const d = defaults(deps);
-  const environment = shareEnvironment(d.env, deps?.url);
+  const environment = shareEnvironment(deps?.url);
   if (!environment) throw new Error('Download links are not available in this environment');
   if (!isSafePath(path)) throw new Error('Invalid file path');
   if (!Number.isSafeInteger(size) || size < 0) throw new Error('Invalid file size');
@@ -123,7 +112,7 @@ export async function handleDownload(request, deps) {
 
   try {
     const d = defaults(deps);
-    const environment = shareEnvironment(d.env, request.url);
+    const environment = shareEnvironment(request.url);
     if (!environment) return json({ error: 'invalid' }, 404);
     const key = `${environment.name}/${hashOf(token)}`;
     const raw = await d.shares.get(key, { type: 'json' });
@@ -141,7 +130,6 @@ export async function handleDownload(request, deps) {
     }
     if (part >= record.parts) return json({ error: 'request' }, 400);
     const bytes = record.bytes.slice(part * PART_BYTES, (part + 1) * PART_BYTES);
-    if (!bytes) return json({ error: 'unavailable' }, 404);
     return new Response(bytes, { status: 200, headers: headers({
       'content-type': 'application/octet-stream', 'content-length': String(bytes.byteLength) }) });
   } catch {

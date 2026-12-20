@@ -51,8 +51,12 @@ export async function putPart(userId, uploadId, index, total, bytes, { store, no
   if (index < total - 1 && length !== CHUNK_SIZE) throw fail('Bad part size', 400);
   store ??= await defaultStore();
   const key = `${base}/${index}`;
-  const staged = await sweepUploads(userId, { store, now });
+  // Sweep once per file. Subsequent parts only need the count, not a
+  // separate metadata request for every previously uploaded part.
+  const staged = index === 0 ? await sweepUploads(userId, { store, now })
+    : (await store.list({ prefix: base.split('/')[0] + '/' })).blobs.length;
   if (staged >= MAX_STAGED_PARTS && !(await store.getMetadata(key))) throw fail('Too many staged files', 429);
+  if (index * CHUNK_SIZE + length > MAX_UPLOAD) throw fail('Bad part size', 413);
   await store.set(key, bytes, { metadata: { expires: now + UPLOAD_TTL_MS, total, length } });
 }
 
