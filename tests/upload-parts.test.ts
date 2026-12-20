@@ -172,6 +172,9 @@ test('expired parts are refused and swept; a user cannot stage unlimited parts',
   for (let i = 0; i < 51; i += 1) await putPart(ALICE, crypto.randomUUID(), 0, 1, new Uint8Array(1), { store: full });
   await rejects(putPart(ALICE, crypto.randomUUID(), 0, 1, new Uint8Array(1), { store: full }), 429);
   await putPart(BOB, crypto.randomUUID(), 0, 1, new Uint8Array(1), { store: full });
+  // An interrupted upload can resume after the other files have expired.
+  await putPart(ALICE, UPLOAD, 1, 2, new Uint8Array(1), { store: full, now: Date.now() + UPLOAD_TTL_MS + 1 });
+  assert.equal(full.items.size, 2);
 });
 
 test('a failing cleanup does not hide the joined file', async () => {

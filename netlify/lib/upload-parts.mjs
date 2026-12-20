@@ -47,16 +47,16 @@ export async function putPart(userId, uploadId, index, total, bytes, { store, no
   const base = ids(userId, uploadId);
   if (!integer(total, 1, MAX_PARTS) || !integer(index, 0, total - 1)) throw fail('Bad part', 400);
   const length = bytes?.byteLength ?? 0;
-  if (length < 1 || length > CHUNK_SIZE) throw fail('Bad part size', 413);
+  if (length < 1 || length > CHUNK_SIZE || index * CHUNK_SIZE + length > MAX_UPLOAD) throw fail('Bad part size', 413);
   if (index < total - 1 && length !== CHUNK_SIZE) throw fail('Bad part size', 400);
   store ??= await defaultStore();
   const key = `${base}/${index}`;
   // Sweep once per file. Subsequent parts only need the count, not a
   // separate metadata request for every previously uploaded part.
-  const staged = index === 0 ? await sweepUploads(userId, { store, now })
+  let staged = index === 0 ? await sweepUploads(userId, { store, now })
     : (await store.list({ prefix: base.split('/')[0] + '/' })).blobs.length;
+  if (index !== 0 && staged >= MAX_STAGED_PARTS) staged = await sweepUploads(userId, { store, now });
   if (staged >= MAX_STAGED_PARTS && !(await store.getMetadata(key))) throw fail('Too many staged files', 429);
-  if (index * CHUNK_SIZE + length > MAX_UPLOAD) throw fail('Bad part size', 413);
   await store.set(key, bytes, { metadata: { expires: now + UPLOAD_TTL_MS, total, length } });
 }
 
