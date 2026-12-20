@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { namesFromMessage, parseAddressList, preferTypedAddress } from '../src/lib/mail/addresses.ts';
 import { createHtmlKit, escapeHtml, normalizeLink, textToHtml } from '../src/components/composer/html-core.ts';
 import { toRecipients } from '../src/components/composer/recipients.ts';
-import { MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, base64Bytes, checkAttachmentLimits, inlineImageStats } from '../src/components/composer/limits.ts';
+import { MAX_FILE_BYTES, MAX_FILES, MAX_INLINE_TOTAL_BYTES, MAX_TOTAL_BYTES, base64Bytes, checkAttachmentLimits, inlineImageStats } from '../src/components/composer/limits.ts';
 import { kit, addresses } from "./composer-helpers.ts";
 
 /* ------------------------------------------------------------------ */
@@ -219,8 +219,12 @@ describe('attachment limits', () => {
   });
 
   it('counts inline image bytes toward the total', () => {
-    const files = [file('a', MAX_FILE_BYTES), file('b', MAX_FILE_BYTES)];
-    const inline = { count: 1, bytes: MAX_TOTAL_BYTES - 2 * MAX_FILE_BYTES + 1 };
-    assert.deepEqual(checkAttachmentLimits(files, inline), { kind: 'total', bytes: MAX_TOTAL_BYTES + 1 });
+    const files = [file('a', MAX_FILE_BYTES), file('b', 2 * 1024 * 1024)];
+    const inline = { count: 1, bytes: MAX_INLINE_TOTAL_BYTES };
+    assert.equal(checkAttachmentLimits(files, inline), null);
+    assert.deepEqual(checkAttachmentLimits([files[0], file('b', 2 * 1024 * 1024 + 1)], inline), {
+      kind: 'total',
+      bytes: MAX_TOTAL_BYTES + 1,
+    });
   });
 });

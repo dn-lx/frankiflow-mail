@@ -26,7 +26,11 @@ import {
   required,
   PAGE_SIZE,
 } from "./db-requests.ts";
-import { type FilePayload, MAX_FILE, encodeBytes } from "./outgoing-files.ts";
+import {
+  type OutgoingFile,
+  type Stager,
+  payloadFromBlob,
+} from "./outgoing-files.ts";
 
 export function createMailReaders() {
   async function mailboxesFor(userId: string): Promise<Mailbox[]> {
@@ -166,9 +170,12 @@ export function createMailReaders() {
     );
   }
 
+  // A new file or a stored one (forward, reopened draft). With `stage` the blob is uploaded and
+  // only its id is returned; without it the file must be small enough for base64.
   async function filePayload(
     attachment: OutgoingAttachment | AttachmentMeta,
-  ): Promise<FilePayload> {
+    stage?: Stager,
+  ): Promise<OutgoingFile> {
     let blob: Blob;
     let filename = attachment.filename;
     let contentType = attachment.contentType || "application/octet-stream";
@@ -185,12 +192,7 @@ export function createMailReaders() {
       filename = string(record.filename) || filename;
       contentType = string(record.content_type) || contentType;
     }
-    if (blob.size > MAX_FILE) throw new Error("send:failed");
-    return {
-      filename,
-      contentType,
-      content: encodeBytes(new Uint8Array(await blob.arrayBuffer())),
-    };
+    return payloadFromBlob(blob, { filename, contentType }, stage);
   }
 
   // Files already stored for a draft, so autosave does not upload or copy them again.

@@ -5,8 +5,120 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSnapshot } from '../src/components/composer/snapshot.ts';
 import type { ComposeInit, ComposerSnapshot } from '../src/components/composer/types.ts';
-import { MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, checkAttachmentLimits, checkBatchLimits, inlineImageStats } from '../src/components/composer/limits.ts';
+import {
+  INLINE_IMAGE_LIMIT,
+  MAX_EMAIL_BASE64_CHARS,
+  MAX_FILE_BYTES,
+  MAX_FILES,
+  MAX_INLINE_TOTAL_BYTES,
+  MAX_TOTAL_BYTES,
+  base64Chars,
+  checkAttachmentLimits,
+  checkBatchLimits,
+  inlineImageStats,
+  linkedFileIndexes,
+} from '../src/components/composer/limits.ts';
 import { t, deps, readOnly, mailboxes, signatures, makeMessage, must, addresses } from "./composer-helpers.ts";
+
+const MIB = 1024 * 1024;
+
+describe('limit values', () => {
+  it('uses 50 MiB per file, 60 MiB together, 14 files and the old inline image size', () => {
+    assert.equal(MAX_FILE_BYTES, 50 * MIB);
+    assert.equal(MAX_TOTAL_BYTES, 60 * MIB);
+    assert.equal(MAX_FILES, 14);
+    assert.equal(INLINE_IMAGE_LIMIT, 1.5 * MIB);
+    assert.ok(MAX_INLINE_TOTAL_BYTES <= MAX_TOTAL_BYTES);
+  });
+});
+
+describe('boundaries of the attachment limits', () => {
+  const file = (filename: string, size: number) => ({ filename, size });
+
+  it('accepts a file of exactly 50 MiB and rejects one byte more', () => {
+    assert.equal(checkAttachmentLimits([file('a', MAX_FILE_BYTES)]), null);
+    assert.deepEqual(checkAttachmentLimits([file('a', MAX_FILE_BYTES + 1)]), { kind: 'file', name: 'a' });
+  });
+
+  it('accepts exactly 60 MiB together and rejects one byte more', () => {
+    const files = [file('a', MAX_FILE_BYTES), file('b', MAX_TOTAL_BYTES - MAX_FILE_BYTES)];
+    assert.equal(checkAttachmentLimits(files), null);
+    assert.deepEqual(checkAttachmentLimits([files[0], file('b', MAX_TOTAL_BYTES - MAX_FILE_BYTES + 1)]), {
+      kind: 'total',
+      bytes: MAX_TOTAL_BYTES + 1,
+    });
+  });
+
+  it('accepts exactly 14 files including images in the text and rejects 15', () => {
+    const files = Array.from({ length: MAX_FILES - 2 }, (_, i) => file(`f${i}`, 1));
+    assert.equal(checkAttachmentLimits(files, { count: 2, bytes: 2 }), null);
+    assert.deepEqual(checkAttachmentLimits(files, { count: 3, bytes: 3 }), { kind: 'count', count: MAX_FILES + 1 });
+  });
+
+  it('accepts images in the text up to the inline total and rejects one byte more', () => {
+    assert.equal(checkAttachmentLimits([], { count: 6, bytes: MAX_INLINE_TOTAL_BYTES, largest: INLINE_IMAGE_LIMIT }), null);
+    assert.deepEqual(checkAttachmentLimits([], { count: 6, bytes: MAX_INLINE_TOTAL_BYTES + 1, largest: INLINE_IMAGE_LIMIT }), {
+      kind: 'inlineTotal',
+      bytes: MAX_INLINE_TOTAL_BYTES + 1,
+    });
+  });
+
+  it('checks the inline total of a paste batch including images still being read', () => {
+    const none = { count: 0, bytes: 0, largest: 0 };
+    const img = (size: number) => ({ filename: 'img.png', size });
+    assert.equal(checkBatchLimits([], { count: 1, bytes: MAX_INLINE_TOTAL_BYTES - 1, largest: 1 }, [], [img(1)]), null);
+    assert.deepEqual(checkBatchLimits([], { count: 1, bytes: MAX_INLINE_TOTAL_BYTES - 1, largest: 1 }, [], [img(2)]), {
+      kind: 'inlineTotal',
+      bytes: MAX_INLINE_TOTAL_BYTES + 1,
+    });
+    // A regular file does not count as an inline image.
+    assert.equal(checkBatchLimits([], none, [img(MAX_INLINE_TOTAL_BYTES + 1)], []), null);
+  });
+
+  it('checks the 60 MiB total of a batch at the boundary', () => {
+    const inline = { count: 1, bytes: MAX_INLINE_TOTAL_BYTES - 1, largest: 1 };
+    const existing = [file('a', MAX_FILE_BYTES)];
+    const room = MAX_TOTAL_BYTES - MAX_FILE_BYTES - MAX_INLINE_TOTAL_BYTES; // 2 MiB, after the image below
+    assert.equal(checkBatchLimits(existing, inline, [file('big', room)], [file('img', 1)]), null);
+    assert.deepEqual(checkBatchLimits(existing, inline, [file('big', room + 1)], [file('img', 1)]), {
+      kind: 'total',
+      bytes: MAX_TOTAL_BYTES + 1,
+    });
+  });
+});
+
+describe('files sent as download links', () => {
+  const sizes = (...mib: number[]) => mib.map((m) => ({ size: m * MIB }));
+
+  it('sends nothing as a link while the attachments fit', () => {
+    assert.deepEqual(linkedFileIndexes(sizes(20)), []);
+    assert.deepEqual(linkedFileIndexes([]), []);
+  });
+
+  it('stays at exactly 39,000,000 base64 characters and links one byte more', () => {
+    assert.equal(base64Chars(29_250_000), MAX_EMAIL_BASE64_CHARS);
+    assert.deepEqual(linkedFileIndexes([{ size: 29_250_000 }]), []);
+    assert.deepEqual(linkedFileIndexes([{ size: 29_250_001 }]), [0]);
+  });
+
+  it('links the largest first and stops as soon as the rest fits', () => {
+    assert.deepEqual(linkedFileIndexes(sizes(10, 40, 25)), [1, 2]);
+    assert.deepEqual(linkedFileIndexes(sizes(10, 25, 5)), [1]);
+  });
+
+  it('links equal files in their order and keeps the other files normal', () => {
+    assert.deepEqual(linkedFileIndexes(sizes(20, 20, 20)), [0, 1]);
+  });
+
+  it('counts the images in the text, which are never links themselves', () => {
+    assert.deepEqual(linkedFileIndexes([{ size: 29_250_000 }], { bytes: 3 }), [0]);
+    assert.deepEqual(linkedFileIndexes([{ size: 29_250_000 - 3 }], { bytes: 3 }), []);
+  });
+
+  it('links only the 50 MiB file of a 60 MiB set', () => {
+    assert.deepEqual(linkedFileIndexes(sizes(50, 10), { bytes: 0 }), [0]);
+  });
+});
 
 describe('per-file limit for images in the text', () => {
   it('rejects an inline image larger than the per-file limit', () => {
@@ -14,7 +126,7 @@ describe('per-file limit for images in the text', () => {
       kind: 'inlineFile',
       bytes: MAX_FILE_BYTES + 1,
     });
-    assert.equal(checkAttachmentLimits([], { count: 2, bytes: MAX_FILE_BYTES + 2, largest: MAX_FILE_BYTES / 2 + 1 }), null);
+    assert.equal(checkAttachmentLimits([], { count: 2, bytes: MAX_INLINE_TOTAL_BYTES, largest: MAX_INLINE_TOTAL_BYTES / 2 + 1 }), null);
   });
 
   it('measures the decoded size of each data: URL', () => {
@@ -52,8 +164,9 @@ describe('paste batch limits', () => {
   });
 
   it('checks the total of files, images in the text and the batch', () => {
-    const inline = { count: 1, bytes: MAX_TOTAL_BYTES - MAX_FILE_BYTES, largest: 1 };
-    assert.deepEqual(checkBatchLimits([], inline, [file('big', MAX_FILE_BYTES)], [file('img', 1)]), {
+    const inline = { count: 1, bytes: MAX_INLINE_TOTAL_BYTES - 1, largest: 1 };
+    const existing = [file('old', MAX_FILE_BYTES)];
+    assert.deepEqual(checkBatchLimits(existing, inline, [file('big', MAX_TOTAL_BYTES - MAX_FILE_BYTES - MAX_INLINE_TOTAL_BYTES + 1)], [file('img', 1)]), {
       kind: 'total',
       bytes: MAX_TOTAL_BYTES + 1,
     });

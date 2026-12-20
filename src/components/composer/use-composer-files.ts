@@ -3,6 +3,7 @@ import { type DragEvent } from "react";
 import {
   MAX_FILE_BYTES,
   MAX_FILES,
+  MAX_INLINE_TOTAL_BYTES,
   MAX_TOTAL_BYTES,
   checkBatchLimits,
   inlineImageStats,
@@ -61,6 +62,11 @@ export function useComposerFiles({
     if (problem.kind === "inlineFile")
       return t("composer.limit.inlineFile", {
         max: formatSize(MAX_FILE_BYTES, lang),
+        size: formatSize(problem.bytes, lang),
+      });
+    if (problem.kind === "inlineTotal")
+      return t("composer.limit.inlineTotal", {
+        max: formatSize(MAX_INLINE_TOTAL_BYTES, lang),
         size: formatSize(problem.bytes, lang),
       });
     if (problem.kind === "count")

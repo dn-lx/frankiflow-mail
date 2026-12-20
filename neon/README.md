@@ -28,5 +28,11 @@ Production uses the database branch `main`.
 - Push notifications and in-app account management are not available.
 - Old attachment files from before the move are not copied.
 - Changing the password in the app returns an error.
-- Netlify requests are limited to about 6 MB, so larger attachments cannot be sent or saved.
+- Attachment limits in the composer: 50 MiB per file, 60 MiB together, 14 files (images in the text count).
+  Netlify requests are limited to about 6 MB, so when the files together are over 2 MiB, they are staged
+  (uploaded in parts) before sending and the send request carries only their ids. Saving a draft with a
+  file over about 6 MB is not covered by this.
+- Of the files, the largest are sent as download links (anyone with the link can download them for seven
+  days) once more than 39,000,000 base64 characters of attachments would go into one mail; the composer
+  warns before sending, other files are sent normally.
 - New users are not set up automatically (there is no sign-up trigger).
