@@ -14,16 +14,18 @@ async function sendPart(url: string, part: Blob, token: string): Promise<void> {
       });
       if (response.ok) return;
       // A refusal (bad token, too large, too many staged files) will not change on a retry.
-      if (response.status < 500 || attempt >= RETRIES) throw new Error(`upload failed (${response.status})`);
+      if (response.status < 500 || attempt >= RETRIES) {
+        throw Object.assign(new Error(`upload rejected (${response.status})`), { status: response.status });
+      }
     } catch (error) {
-      if (attempt >= RETRIES || (error instanceof Error && error.message.startsWith('upload failed'))) throw error;
+      if (attempt >= RETRIES || (error instanceof Error && error.message.startsWith('upload rejected'))) throw error;
     }
   }
 }
 
 export async function stageFile(file: Blob, token: string): Promise<{ uploadId: string; size: number }> {
   const size = file.size;
-  if (size < 1 || size > MAX_UPLOAD) throw new Error('upload failed (size)');
+  if (size < 1 || size > MAX_UPLOAD) throw Object.assign(new Error('upload rejected (size)'), { status: 413 });
   const uploadId = crypto.randomUUID();
   const total = Math.ceil(size / CHUNK_SIZE);
   for (let index = 0; index < total; index += 1) {

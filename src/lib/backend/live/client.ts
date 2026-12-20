@@ -3,16 +3,8 @@ import { createClient, SupabaseAuthAdapter } from '@neondatabase/neon-js';
 import { CONFIG } from './config.ts';
 import { CHUNK_SIZE, stageFile } from './upload-parts.ts';
 
-function create() {
-  const neon = createClient({
-    auth: { adapter: SupabaseAuthAdapter(), url: `${window.location.origin}/neon-auth` },
-    dataApi: { url: CONFIG.dataApiUrl },
-  });
-
-  async function token(): Promise<string> {
-    const { data } = await neon.auth.getSession();
-    return data.session?.access_token ?? '';
-  }
+// The attachment file client; `token` returns the current access token ('' when signed out).
+export function createFiles(token: () => Promise<string>) {
   async function request(query: Record<string, string>, init: RequestInit = {}): Promise<Response> {
     const access = await token();
     const headers = new Headers(init.headers);
@@ -54,8 +46,10 @@ function create() {
       let staged;
       try {
         staged = await stageFile(file, await token());
-      } catch {
-        return { data: null, error: { status: 502, message: 'attachment request failed' } };
+      } catch (error) {
+        // Keep the server's refusal (too large, too many staged files, sign-in); else a bad gateway.
+        const status = (error as { status?: unknown } | null)?.status;
+        return { data: null, error: { status: typeof status === 'number' ? status : 502, message: 'attachment request failed' } };
       }
       return done(await request({ path, upload: staged.uploadId, size: String(staged.size) },
         { method: 'POST', headers: { 'Content-Type': contentType } }));
@@ -77,6 +71,18 @@ function create() {
       return { data: { signedUrl }, error: null };
     },
   };
+  return files;
+}
+
+function create() {
+  const neon = createClient({
+    auth: { adapter: SupabaseAuthAdapter(), url: `${window.location.origin}/neon-auth` },
+    dataApi: { url: CONFIG.dataApiUrl },
+  });
+  const files = createFiles(async () => {
+    const { data } = await neon.auth.getSession();
+    return data.session?.access_token ?? '';
+  });
 
   return {
     auth: neon.auth,

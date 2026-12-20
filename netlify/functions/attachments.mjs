@@ -14,6 +14,8 @@ const reply = (result) => result.error
   ? failure(result.error.message, result.error.status || 500)
   : Response.json({ ok: true });
 
+// `deps` lets tests inject the database client and the staging functions; production uses the defaults.
+export function createAttachmentHandler({ createClient: makeClient = createClient, putPart: put = putPart, takeUpload: take = takeUpload } = {}) {
 // A chunked download asks for the same big file again and again; keep the last one for a minute.
 let recent;
 async function read(client, files, userId, path) {
@@ -29,7 +31,7 @@ async function read(client, files, userId, path) {
   return result;
 }
 
-export default async (request) => {
+return async (request) => {
   const authorization = request.headers.get('authorization');
   if (!authorization) return failure('Unauthorized', 401);
   const url = new URL(request.url);
@@ -41,7 +43,7 @@ export default async (request) => {
   const staging = request.method === 'POST' && stage !== null;
   // Older copied rows may use other path shapes; those are only ever read or removed.
   if (!staging && (!path || (request.method === 'POST' && !PATH.test(path)))) return failure('Bad path', 400);
-  const client = createClient({ authorization });
+  const client = makeClient({ authorization });
   const user = (await client.auth.getUser()).data.user;
   if (!user) return failure('Unauthorized', 401);
   const files = client.storage.from();
@@ -54,7 +56,7 @@ export default async (request) => {
     if (staging) {
       if (Number(request.headers.get('content-length') || 0) > CHUNK_SIZE) return failure('Part too large', 413);
       const bytes = new Uint8Array(await request.arrayBuffer());
-      await putPart(user.id, stage, Number(query.get('index') || NaN), Number(query.get('total') || NaN), bytes);
+      await put(user.id, stage, Number(query.get('index') || NaN), Number(query.get('total') || NaN), bytes);
       return Response.json({ ok: true });
     }
     if (request.method === 'GET') {
@@ -79,7 +81,7 @@ export default async (request) => {
     if (from) return reply(await files.copy(from, path));
     const contentType = request.headers.get('content-type') || 'application/octet-stream';
     if (upload !== null) {
-      const bytes = await takeUpload(user.id, upload, Number(query.get('size') || NaN));
+      const bytes = await take(user.id, upload, Number(query.get('size') || NaN));
       return reply(await files.upload(path, bytes, { contentType }));
     }
     const bytes = await request.arrayBuffer();
@@ -90,5 +92,8 @@ export default async (request) => {
     return error?.status ? failure(error.message, error.status) : failure('Attachment request failed', 500);
   }
 };
+}
+
+export default createAttachmentHandler();
 
 export const config = { path: '/api/attachments' };

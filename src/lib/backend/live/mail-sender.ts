@@ -28,7 +28,10 @@ export function createMailSender({
   serialized,
   removeDraft,
   notify,
+  database = db,
 }: {
+  /** The contact table client; tests inject a fake. */
+  database?: Pick<typeof db, "from">;
   requireSession: () => Promise<{ session: Session; user: UserSession }>;
   mailboxesFor: (userId: string) => Promise<Mailbox[]>;
   draftContext: (
@@ -45,7 +48,7 @@ export function createMailSender({
   async function rememberContacts(emails: string[]): Promise<void> {
     for (const email of emails) {
       const existing = await readRow(
-        db
+        database
           .from(TABLE.contacts)
           .select("id,use_count")
           .ilike("email", like(email))
@@ -55,7 +58,7 @@ export function createMailSender({
       const now = new Date().toISOString();
       if (existing)
         await checked(
-          db
+          database
             .from(TABLE.contacts)
             .update({
               use_count: (Number(existing.use_count) || 0) + 1,
@@ -66,7 +69,7 @@ export function createMailSender({
         );
       else
         await checked(
-          db
+          database
             .from(TABLE.contacts)
             .insert({ email, use_count: 1, last_used_at: now }),
         );
