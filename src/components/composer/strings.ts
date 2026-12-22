@@ -118,6 +118,11 @@ registerStrings({
     de: '„{name}“ wurde nicht angehängt: zusammen höchstens {max}.',
     en: '“{name}” was not attached: at most {max} in total.',
   },
+  'composer.attach.linkTag': { de: 'Als Link', en: 'As link' },
+  'composer.attach.linkWarning': {
+    de: 'Zu groß für den Versand als Anhang: {names}. Diese Dateien werden stattdessen als Download-Link gesendet. Jeder, der den Link hat, kann die Datei sieben Tage lang herunterladen. Alle anderen Dateien werden normal gesendet.',
+    en: 'Too large to send as attachments: {names}. These files are sent as download links instead. Anyone with the link can download the file for seven days. All other files are sent normally.',
+  },
   'composer.attach.tooMany': {
     de: '„{name}“ wurde nicht angehängt: höchstens {max} Dateien.',
     en: '“{name}” was not attached: at most {max} files.',
@@ -246,6 +251,10 @@ registerStrings({
   'composer.limit.inlineFile': {
     de: 'Ein Bild im Text ist größer als {max} ({size}). Entferne es, um zu senden.',
     en: 'An image in the text is larger than {max} ({size}). Remove it to send.',
+  },
+  'composer.limit.inlineTotal': {
+    de: 'Bilder im Text sind zu groß: zusammen höchstens {max} (jetzt {size}). Entferne ein Bild, um zu senden.',
+    en: 'Images in the text are too large: at most {max} together ({size} now). Remove an image to send.',
   },
   'composer.limit.pasteRejected': {
     de: 'Nichts wurde eingefügt. {reason}',

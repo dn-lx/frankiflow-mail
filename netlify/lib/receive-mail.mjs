@@ -37,8 +37,9 @@ const emailAddresses = value =>
 
 const isShared = address => address === 'mail@frankiflow.de' || address === 'mail@inbound.frankiflow.de';
 
-// query(text, params) -> rows; saveFile(path, bytes, contentType); env(name) -> string
-export function createReceiver({ query, saveFile, Resend, env, fetch: download = fetch }) {
+// query(text, params) -> rows; saveFile(path, bytes, contentType); env(name) -> string;
+// notify({ url, userIds }) tells those users' devices about new mail (optional, best effort).
+export function createReceiver({ query, saveFile, Resend, env, notify, fetch: download = fetch }) {
   const one = async (text, params) => (await query(text, params))[0] || null;
   const ok = () => new Response('OK', { status: 200 });
 
@@ -61,7 +62,7 @@ export function createReceiver({ query, saveFile, Resend, env, fetch: download =
   }
 
   // Saves one received mail with its thread and attachments. Safe to run twice.
-  async function store(resend, event, emailId) {
+  async function store(resend, event, emailId, url) {
     if (await one('select id from public.frankiflow_mail_messages where resend_email_id = $1', [emailId])) return ok();
     const { data: email, error } = await resend.emails.receiving.get(emailId);
     if (error || !email) throw new Error(error?.message || 'Could not retrieve received email');
@@ -143,7 +144,23 @@ export function createReceiver({ query, saveFile, Resend, env, fetch: download =
 
     await query('update public.frankiflow_mail_threads set last_message_at = $2, message_count = message_count + 1 where id = $1',
       [threadId, receivedAt]);
+    await notifyAssigned(account.id, url);
     return ok();
+  }
+
+  // Only for a newly saved mail, and only for active users assigned to its mailbox (the same rule as
+  // frankiflow_mail_can_access_account in neon/access.sql). Never changes the receipt status.
+  async function notifyAssigned(accountId, url) {
+    if (!notify) return;
+    try {
+      const rows = await query(
+        `select distinct ua.user_id from public.frankiflow_mail_user_accounts ua
+         join public.frankiflow_mail_users u on u.user_id = ua.user_id and u.active = true
+         where ua.account_id = $1`, [accountId]);
+      await notify({ url, userIds: rows.map(row => String(row.user_id)) });
+    } catch {
+      console.error('Push notification failed');
+    }
   }
 
   // Replies are threaded by Message-ID, which is often not known yet when
@@ -181,7 +198,7 @@ export function createReceiver({ query, saveFile, Resend, env, fetch: download =
     if (!emailId || !(sent || event.type === 'email.received')) return ok();
     try {
       if (sent) return await saveMessageId(emailId, cleanText(event.data.message_id, 1000).trim());
-      return await store(resend, event, emailId);
+      return await store(resend, event, emailId, request.url);
     } catch (failure) {
       console.error('Inbound processing failed', failure);
       return new Response('Processing failed', { status: 500 });

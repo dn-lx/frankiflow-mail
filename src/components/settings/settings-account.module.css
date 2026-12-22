@@ -63,6 +63,19 @@
   gap: var(--space-3);
 }
 
+.phoneNotifications {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.phoneStatus {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .strengthBox {
   display: flex;
   flex-direction: column;

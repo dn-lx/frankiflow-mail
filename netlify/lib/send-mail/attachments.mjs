@@ -3,6 +3,9 @@
 export const BUCKET = "frankiflow-mail-attachments";
 export const MAX_FILE = 8 * 1024 * 1024;
 export const MAX_TOTAL = 18 * 1024 * 1024;
+// Staged uploads (sent as an uploadId instead of base64 content) may be larger.
+export const MAX_STAGED_FILE = 50 * 1024 * 1024;
+export const MAX_COMBINED = 60 * 1024 * 1024;
 export const cleanText = (value, max = 100000) => String(value ?? "").slice(0, max);
 
 export class HttpError extends Error {
@@ -12,13 +15,23 @@ export function checked(result) {
   if (result.error) throw new Error(result.error.message || "Mail storage request failed");
   return result.data;
 }
-// Validates the uploaded files (count, size, encoding) before anything is stored or sent.
+// Validates all files (count, sizes, encoding) before anything is stored or sent. Staged uploads
+// are only described here; their bytes are taken later by resolveUploads in large-files.mjs.
 export function decodeAttachments(input) {
   if (input == null) return [];
   if (!Array.isArray(input) || input.length > 14) throw new HttpError("Attach at most 14 files.");
-  let total = 0;
-  return input.map((item) => {
+  let total = 0, combined = 0;
+  const files = input.map((item) => {
     const filename = cleanText(item?.filename, 180).trim();
+    if (item?.uploadId != null) {
+      const { uploadId, size } = item;
+      if (!filename || item.content != null || typeof uploadId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(uploadId) || !Number.isSafeInteger(size) || size < 1)
+        throw new HttpError("An attachment has an invalid filename or upload reference.");
+      if (size > MAX_STAGED_FILE) throw new HttpError("Each attachment must be 50 MB or smaller.");
+      combined += size;
+      const contentType = cleanText(item.contentType || "application/octet-stream", 120).replace(/[\r\n]/g, "");
+      return { filename, contentType, ...(item.contentId ? { contentId: cleanText(item.contentId, 240) } : {}), uploadId, size };
+    }
     const content = typeof item?.content === "string" ? item.content.replace(/\s/g, "") : "";
     if (!filename || !content || content.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(content))
       throw new HttpError("An attachment has an invalid filename or base64 content.");
@@ -27,10 +40,13 @@ export function decodeAttachments(input) {
     try { bytes = Uint8Array.from(atob(content), c => c.charCodeAt(0)); }
     catch { throw new HttpError("An attachment could not be decoded."); }
     total += bytes.length;
+    combined += bytes.length;
     if (bytes.length > MAX_FILE || total > MAX_TOTAL) throw new HttpError("Attachments must be 8 MB each and 18 MB combined or smaller.");
     const contentType = cleanText(item.contentType || "application/octet-stream", 120).replace(/[\r\n]/g, "");
     return { filename, content, contentType, ...(item.contentId ? { contentId: cleanText(item.contentId, 240) } : {}), bytes };
   });
+  if (combined > MAX_COMBINED) throw new HttpError("Attachments must be 60 MB combined or smaller.");
+  return files;
 }
 // Stores our own copy of each sent file.
 export async function archiveFiles(client, message, files, { repair = false } = {}) {

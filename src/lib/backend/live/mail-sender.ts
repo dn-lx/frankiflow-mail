@@ -6,10 +6,17 @@ import { CONFIG } from "./config.ts";
 import { row, string, type Row } from "./map.ts";
 import { offline, checked, readRow, TABLE, errorFor } from "./db-requests.ts";
 import {
-  type FilePayload,
+  type OutgoingFile,
+  type Stager,
+  MAX_FILES,
+  base64Size,
   extractInlineImages,
+  mustStage,
+  requestFits,
+  stageInline,
   validateFiles,
 } from "./outgoing-files.ts";
+import { stageFile } from "./upload-parts.ts";
 import { like } from "./message-query.ts";
 import type { Mailbox, AttachmentMeta, OutgoingAttachment } from "../types.ts";
 
@@ -21,7 +28,10 @@ export function createMailSender({
   serialized,
   removeDraft,
   notify,
+  database = db,
 }: {
+  /** The contact table client; tests inject a fake. */
+  database?: Pick<typeof db, "from">;
   requireSession: () => Promise<{ session: Session; user: UserSession }>;
   mailboxesFor: (userId: string) => Promise<Mailbox[]>;
   draftContext: (
@@ -29,7 +39,8 @@ export function createMailSender({
   ) => Promise<{ existing: Row | null; reply: Row | null }>;
   filePayload: (
     attachment: AttachmentMeta | OutgoingAttachment,
-  ) => Promise<FilePayload>;
+    stage?: Stager,
+  ) => Promise<OutgoingFile>;
   serialized: <T>(task: () => Promise<T>) => Promise<T>;
   removeDraft: (id: string) => Promise<boolean>;
   notify: () => void;
@@ -37,7 +48,7 @@ export function createMailSender({
   async function rememberContacts(emails: string[]): Promise<void> {
     for (const email of emails) {
       const existing = await readRow(
-        db
+        database
           .from(TABLE.contacts)
           .select("id,use_count")
           .ilike("email", like(email))
@@ -47,7 +58,7 @@ export function createMailSender({
       const now = new Date().toISOString();
       if (existing)
         await checked(
-          db
+          database
             .from(TABLE.contacts)
             .update({
               use_count: (Number(existing.use_count) || 0) + 1,
@@ -58,7 +69,7 @@ export function createMailSender({
         );
       else
         await checked(
-          db
+          database
             .from(TABLE.contacts)
             .insert({ email, use_count: 1, last_used_at: now }),
         );
@@ -82,7 +93,7 @@ export function createMailSender({
       // At least one recipient in To, Cc or Bcc (the send-mail Edge Function accepts Cc/Bcc-only mail).
       if (!draft.to.length && !draft.cc.length && !draft.bcc.length)
         return { ok: false, error: "compose:invalid-recipient" };
-      if (draft.attachments.length > 14)
+      if (draft.attachments.length > MAX_FILES)
         return { ok: false, error: "send:failed" };
       if (
         draft.scheduledAt &&
@@ -93,10 +104,19 @@ export function createMailSender({
       const context = await draftContext(draft);
       // Composer sanitizes HTML before calling the backend. Parsing here only extracts CID files.
       const inline = extractInlineImages(draft.html);
-      const attachments: FilePayload[] = [];
+      // Over 2 MiB raw in total (inline images included): stage every file, so the request stays
+      // small. Staging happens before `requested = true`: a failed upload sends nothing.
+      const token = auth.session.access_token;
+      const stage: Stager | undefined = mustStage([
+        ...draft.attachments.map((a) => ("data" in a ? a.data.size : a.size)),
+        ...inline.attachments.map((a) => base64Size(a.content)),
+      ])
+        ? (blob) => stageFile(blob, token)
+        : undefined;
+      const attachments: OutgoingFile[] = [];
       for (const attachment of draft.attachments)
-        attachments.push(await filePayload(attachment));
-      attachments.push(...inline.attachments);
+        attachments.push(await filePayload(attachment, stage));
+      attachments.push(...(await stageInline(inline.attachments, stage)));
       validateFiles(attachments);
       const body = {
         fromAddress: mailbox.address,
@@ -117,15 +137,17 @@ export function createMailSender({
         attachments,
         ...(draft.id ? { draft_id: draft.id } : {}),
       };
+      const json = JSON.stringify(body);
+      if (!requestFits(json)) return { ok: false, error: "send:failed" };
       requested = true;
       // Exactly one request. A transport failure after dispatch can mean delivery succeeded.
       const response = await fetch(CONFIG.sendFunctionUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${auth.session.access_token}`,
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(body),
+        body: json,
       });
       const responseBody = await response.text();
       let payload: Row;

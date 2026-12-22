@@ -85,6 +85,7 @@ export function ComposerForm({
     setTranslateConflict,
     editor,
     onEditorInput,
+    inlineBytes,
     addFiles,
     canPaste,
     attachments,
@@ -248,6 +249,7 @@ export function ComposerForm({
 
         {attachments.length > 0 && (
           <AttachmentList
+            inlineBytes={inlineBytes}
             t={t}
             attachments={attachments}
             lang={lang}

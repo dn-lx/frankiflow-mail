@@ -25,8 +25,20 @@ Production uses the database branch `main`.
    `RESEND_WEBHOOK_SECRET`.
 
 ## Not moved yet
-- Push notifications and in-app account management are not available.
+- In-app account management is not available.
+- New-mail notifications: the app can be installed to the home screen (`public/manifest.webmanifest`, start page
+  `/mail/`) and registers `/sw.js` on every page without asking for permission. The worker has no fetch handler
+  and caches nothing; it removes the old app's caches. A push message `{"language":"de"|"en"}` shows a generic
+  "new mail" notification (no sender, subject or text) and a click focuses an open window or opens `/mail/`.
+  Nothing subscribes or sends pushes yet: that needs a permission button in the app, a stored subscription and a
+  sender with VAPID keys (secrets, owner approval).
 - Old attachment files from before the move are not copied.
 - Changing the password in the app returns an error.
-- Netlify requests are limited to about 6 MB, so larger attachments cannot be sent or saved.
+- Attachment limits in the composer: 50 MiB per file, 60 MiB together, 14 files (images in the text count).
+  Netlify requests are limited to about 6 MB, so when the files together are over 2 MiB, they are staged
+  (uploaded in parts) before sending and the send request carries only their ids. Large draft files use the same chunked upload.
+  Sent files stay in the private attachment store. A download link grants access to that file for seven days from the send time.
+- Of the files, the largest are sent as download links (anyone with the link can download them for seven
+  days) once more than 39,000,000 base64 characters of attachments would go into one mail; the composer
+  warns before sending, other files are sent normally.
 - New users are not set up automatically (there is no sign-up trigger).

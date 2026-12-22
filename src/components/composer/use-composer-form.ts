@@ -1,5 +1,6 @@
 // All the logic of one composer window; composer-form.tsx only draws it.
-import { useRef, type KeyboardEvent } from "react";
+import { inlineImageStats } from "./limits";
+import { useState, useRef, type KeyboardEvent } from "react";
 import { isValidEmail } from "@/lib/mail/addresses";
 import { useApp } from "../providers/app-provider";
 import { useToast } from "../ui/toast";
@@ -123,6 +124,7 @@ export function useComposerForm({
     subject,
     attachments,
   };
+  const [inlineBytes, setInlineBytes] = useState(() => inlineImageStats(initial.html).bytes);
   const stateRef = useRef(state);
   stateRef.current = state;
   /** Updates the latest-values ref synchronously, before the next render (save and send read it). */
@@ -355,7 +357,11 @@ export function useComposerForm({
     translateConflict,
     setTranslateConflict,
     editor,
-    onEditorInput,
+    inlineBytes,
+    onEditorInput: () => {
+      onEditorInput();
+      setInlineBytes(inlineImageStats(lastHtml.current).bytes);
+    },
     addFiles,
     canPaste,
     attachments,
