@@ -50,10 +50,10 @@ export const metadata: Metadata = {
   title: "FrankiFlow Mail",
   applicationName: "FrankiFlow Mail",
   description: 'FrankiFlow team mailbox: read, answer and organise email.',
-  manifest: "/manifest.webmanifest?v=1",
+  manifest: "/manifest.webmanifest?v=2",
   icons: {
     icon: "/icon.svg",
-    apple: [{ url: "/apple-touch-icon.png?v=1", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/apple-touch-icon.png?v=2", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: { capable: true, title: "FrankiFlow Mail", statusBarStyle: "default" },
   robots: { index: false, follow: false },
