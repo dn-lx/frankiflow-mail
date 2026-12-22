@@ -24,6 +24,25 @@ import { createMailSender } from "./mail-sender.ts";
 import { createAiCaller } from "./ai-requests.ts";
 import { messageMethods } from "./message-methods.ts";
 import { preferenceMethods } from "./preference-methods.ts";
+import {
+  browserPushEnv,
+  cleanupPushOnSignOut,
+  type PushAuth,
+  type PushEnv,
+} from "../../phone-notifications.ts";
+
+// The signed-in user and the access token for the phone notification calls (db.auth.getSession).
+export async function phoneNotificationAuth(): Promise<PushAuth | null> {
+  const data = await checked<{ session: Session | null }>(db.auth.getSession());
+  return data.session
+    ? { userId: data.session.user.id, token: data.session.access_token }
+    : null;
+}
+
+// The browser side of phone notifications, used by the live settings screen.
+export function phoneNotificationEnv(): PushEnv {
+  return browserPushEnv(phoneNotificationAuth);
+}
 
 // Builds the object that implements MailBackend. Everything below shares its private state.
 export function createLiveBackend(): MailBackend {
@@ -195,6 +214,8 @@ export function createLiveBackend(): MailBackend {
     },
     async signOut() {
       stopTransport();
+      // This device stops receiving this user's notifications while the token still works.
+      await cleanupPushOnSignOut(phoneNotificationEnv());
       await successful(db.auth.signOut());
       notify();
     },

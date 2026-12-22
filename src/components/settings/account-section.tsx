@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { Badge, Button } from "@/components/ui";
 import { PasswordField } from "@/components/auth/password-field";
+import { PhoneNotifications } from "./phone-notifications";
 import "./strings";
 import styles from "./settings-styles";
 import type { TranslateVars } from "../../lib/i18n";
@@ -121,6 +122,13 @@ export function AccountSection({
             {t("settings.account.demoUsersLink")} →
           </Link>
         </div>
+      )}
+
+      {mode === "live" && session?.userId && (
+        <>
+          <hr className={styles.divider} />
+          <PhoneNotifications userId={session.userId} />
+        </>
       )}
 
       <hr className={styles.divider} />

@@ -112,6 +112,76 @@ export const SETTINGS_ACCOUNT_STRINGS = {
     en: "You have been signed out.",
   },
 
+  // Phone notifications (live mode only)
+  "settings.phone.heading": {
+    de: "Benachrichtigungen auf diesem Gerät",
+    en: "Notifications on this device",
+  },
+  "settings.phone.desc": {
+    de: "Erhalte eine Mitteilung auf diesem Gerät, wenn neue E-Mails eintreffen. Du entscheidest pro Gerät.",
+    en: "Get a notification on this device when new email arrives. You choose per device.",
+  },
+  "settings.phone.stateOn": {
+    de: "Aktiv",
+    en: "On",
+  },
+  "settings.phone.stateOff": {
+    de: "Aus",
+    en: "Off",
+  },
+  "settings.phone.stateDenied": {
+    de: "Blockiert",
+    en: "Blocked",
+  },
+  "settings.phone.stateUnsupported": {
+    de: "Nicht verfügbar",
+    en: "Not available",
+  },
+  "settings.phone.stateInstall": {
+    de: "Installation nötig",
+    en: "Install needed",
+  },
+  "settings.phone.enable": {
+    de: "Benachrichtigungen aktivieren",
+    en: "Turn on notifications",
+  },
+  "settings.phone.disable": {
+    de: "Benachrichtigungen deaktivieren",
+    en: "Turn off notifications",
+  },
+  "settings.phone.retry": {
+    de: "Erneut versuchen",
+    en: "Try again",
+  },
+  "settings.phone.installHelp": {
+    de: "Auf iPhone und iPad (iOS 16.4 oder neuer) gehen Benachrichtigungen nur in der App auf dem Home-Bildschirm: Tippe in Safari auf „Teilen“, wähle „Zum Home-Bildschirm“, öffne die App von dort und aktiviere die Benachrichtigungen hier.",
+    en: "On iPhone and iPad (iOS 16.4 or newer), notifications only work in the app on your Home Screen: in Safari tap Share, choose Add to Home Screen, open the app from there and turn on notifications here.",
+  },
+  "settings.phone.deniedHelp": {
+    de: "Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Browser- oder Geräteeinstellungen (Website-Einstellungen, bei iPhone und iPad: Einstellungen > Mitteilungen), lade die Seite neu und versuche es erneut.",
+    en: "Notifications are blocked for this site. Allow them in your browser or device settings (site settings; on iPhone and iPad: Settings > Notifications), reload the page and try again.",
+  },
+  "settings.phone.unsupportedHelp": {
+    de: "Dieser Browser unterstützt keine Push-Benachrichtigungen.",
+    en: "This browser does not support push notifications.",
+  },
+  "settings.phone.error": {
+    de: "Das hat nicht geklappt. Bitte versuche es erneut.",
+    en: "That did not work. Please try again.",
+  },
+  "settings.phone.errorSw": {
+    de: "Der Hintergrunddienst der App ist nicht bereit. Lade die Seite neu und versuche es erneut.",
+    en: "The app's background service is not ready. Reload the page and try again.",
+  },
+  "settings.phone.enabledToast": {
+    de: "Benachrichtigungen sind auf diesem Gerät aktiv.",
+    en: "Notifications are on for this device.",
+  },
+  "settings.phone.disabledToast": {
+    de: "Benachrichtigungen sind auf diesem Gerät aus.",
+    en: "Notifications are off for this device.",
+  },
+
   // Keyboard shortcuts
   "settings.shortcuts.desc": {
     de: "Tastenkürzel sind im gesamten Postfach aktiv, solange kein Textfeld fokussiert ist.",
