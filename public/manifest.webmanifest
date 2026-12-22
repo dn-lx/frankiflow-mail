@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "FrankiFlow Mail",
-  "short_name": "FrankiFlow",
+  "short_name": "FrankiFlow Mail",
   "description": "FrankiFlow team mailbox: read, answer and organise email.",
   "start_url": "/mail/",
   "scope": "/",

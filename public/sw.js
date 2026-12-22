@@ -34,6 +34,7 @@ self.addEventListener('push', (event) => {
     icon: '/mail-icon-192.png',
     badge: '/mail-badge.png',
     tag: 'new-mail',
+    renotify: true,
   }));
 });
 

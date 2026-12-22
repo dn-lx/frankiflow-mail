@@ -41,14 +41,17 @@ export function PhoneNotifications({ userId }: { userId: string }) {
   // Read the current state only. This never asks for permission.
   useEffect(() => {
     let cancelled = false;
+    envRef.current = null;
     setState(null);
     void (async () => {
       try {
-        envRef.current = await liveEnv();
+        const env = await liveEnv();
+        if (cancelled) return;
+        envRef.current = env;
         const next = await readPushState(envRef.current, userId);
         if (!cancelled) setState(next);
       } catch {
-        if (!cancelled) setState("off");
+        if (!cancelled) setState(envRef.current ? "off" : "unsupported");
       }
     })();
     return () => {

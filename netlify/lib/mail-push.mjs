@@ -71,7 +71,7 @@ function defaults(deps = {}) {
     webpush: deps.webpush || null,
   };
 }
-const loadWebpush = async d => d.webpush || (d.webpush = (await import('web-push')).default);
+const loadWebpush = async d => d.webpush || (d.webpush = await import('web-push'));
 
 // One VAPID pair per environment, created once. onlyIfNew plus a re-read means that two first
 // requests at the same time end up with the same pair.

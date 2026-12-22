@@ -194,6 +194,13 @@ describe('cleanupPushOnSignOut', () => {
     assert.equal(f.getSub(), null, 'device stops receiving even if the server call failed');
   });
 
+  it('stops device delivery even if the session has expired', async () => {
+    const s = setup();
+    await enablePushNotifications(s.env, 'en');
+    await cleanupPushOnSignOut({ ...s.env, getAuth: async () => { throw new Error('expired'); } });
+    assert.equal(s.getSub(), null);
+  });
+
   it('leaves another user\'s subscription at the server alone', async () => {
     const s = setup();
     await enablePushNotifications(s.env, 'en');

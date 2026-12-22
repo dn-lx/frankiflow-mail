@@ -149,7 +149,7 @@ for (const [language, body] of [
     assert.deepEqual(log.shown, [
       {
         title: 'FrankiFlow Mail',
-        options: { body, lang: language, icon: '/mail-icon-192.png', badge: '/mail-badge.png', tag: 'new-mail' },
+        options: { body, lang: language, icon: '/mail-icon-192.png', badge: '/mail-badge.png', tag: 'new-mail', renotify: true },
       },
     ]);
   });

@@ -55,7 +55,7 @@ function fakeWebpush(behaviour: (subscription: any) => unknown = () => ({ status
 }
 const failure = (statusCode: number) => Object.assign(new Error('push failed'), { statusCode });
 
-function setup(webpushBehaviour?: (subscription: any) => unknown) {
+function setup(webpushBehaviour?: (subscription: any) => unknown, realKeys = false) {
   const subscriptions = fakeStore();
   const keys = fakeStore();
   const webpush = fakeWebpush(webpushBehaviour);
@@ -78,7 +78,7 @@ function setup(webpushBehaviour?: (subscription: any) => unknown) {
       },
     };
   };
-  const handler = createPushHandler({ createClient, ...deps });
+  const handler = createPushHandler({ createClient, ...deps, webpush: realKeys ? undefined : webpush });
   const call = (body: unknown, who: string | null = 'alice', init: { origin?: string; method?: string; headers?: Record<string, string> } = {}) =>
     handler(new Request(`${init.origin ?? PROD}/api/mail-push`, {
       method: init.method ?? 'POST',
@@ -119,10 +119,20 @@ describe('mail-push: sign-in', () => {
 });
 
 describe('mail-push: public key', () => {
+  it('uses the installed Web Push library to generate the browser key without contacting a push service', async () => {
+    const s = setup(undefined, true);
+    const response = await s.call({ action: 'key' });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(Object.keys(body), ['publicKey']);
+    assert.equal(Buffer.from(body.publicKey, 'base64url').length, 65);
+    assert.equal(s.webpush.generated, 0);
+  });
+
   it('creates one pair per environment, shared by requests at the same time, and never reveals the private key', async () => {
     const s = setup();
     const replies = await Promise.all([s.call({ action: 'key' }), s.call({ action: 'key' }, 'bob')]);
-    const bodies = await Promise.all(replies.map(r => r.json()));
+    const bodies = await Promise.all(replies.map((r: Response) => r.json()));
     assert.equal(bodies[0].publicKey, bodies[1].publicKey);
     assert.deepEqual(Object.keys(bodies[0]), ['publicKey']);
     const stored = JSON.parse(s.keys.map.get('production/vapid')!);

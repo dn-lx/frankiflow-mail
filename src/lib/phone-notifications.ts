@@ -172,14 +172,18 @@ export async function cleanupPushOnSignOut(env: PushEnv): Promise<void> {
   const record = readRecord(env);
   if (!record || !env.supported) return;
   const run = async () => {
-    const auth = await env.getAuth();
-    const reg = await env.getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
-    const endpoint = sub?.endpoint ?? record.endpoint;
-    if (auth && auth.userId === record.userId) {
-      await post(env, auth, { action: 'unsubscribe', endpoint }).catch(() => undefined);
-    }
-    await sub?.unsubscribe().catch(() => false);
+    // Even an expired session or a stalled API must not hold up local opt-out.
+    const remote = async () => {
+      const auth = await env.getAuth();
+      if (auth?.userId === record.userId) {
+        await post(env, auth, { action: 'unsubscribe', endpoint: record.endpoint });
+      }
+    };
+    const local = async () => {
+      const sub = await (await env.getRegistration())?.pushManager.getSubscription();
+      if (sub?.endpoint === record.endpoint) await sub.unsubscribe();
+    };
+    await Promise.allSettled([remote(), local()]);
   };
   try { await withTimeout(run(), SIGNOUT_TIMEOUT_MS, 'push:timeout'); } catch { /* ignore */ }
   writeRecord(env, null);
