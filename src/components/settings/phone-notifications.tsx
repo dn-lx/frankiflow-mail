@@ -42,7 +42,6 @@ export function PhoneNotifications({ userId }: { userId: string }) {
   useEffect(() => {
     let cancelled = false;
     envRef.current = null;
-    setState(null);
     void (async () => {
       try {
         const env = await liveEnv();

@@ -127,7 +127,7 @@ export function AccountSection({
       {mode === "live" && session?.userId && (
         <>
           <hr className={styles.divider} />
-          <PhoneNotifications userId={session.userId} />
+          <PhoneNotifications key={session.userId} userId={session.userId} />
         </>
       )}
 
