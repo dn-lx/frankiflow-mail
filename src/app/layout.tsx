@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { UI_STYLES } from "@/lib/ui-style";
 import { AppProvider } from "@/components/providers/app-provider";
 import { AppToastBridge } from "@/components/providers/app-toast-bridge";
+import { MailWorker } from "@/components/providers/mail-worker";
 import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
@@ -49,7 +50,12 @@ export const metadata: Metadata = {
   title: "FrankiFlow Mail",
   applicationName: "FrankiFlow Mail",
   description: 'FrankiFlow team mailbox: read, answer and organise email.',
-  icons: { icon: "/icon.svg" },
+  manifest: "/manifest.webmanifest?v=1",
+  icons: {
+    icon: "/icon.svg",
+    apple: [{ url: "/apple-touch-icon.png?v=1", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: { capable: true, title: "FrankiFlow Mail", statusBarStyle: "default" },
   robots: { index: false, follow: false },
 };
 
@@ -80,6 +86,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script>{uiBootScript}</script>
       </head>
       <body>
+        <MailWorker />
         <AppProvider>
           <ToastProvider>
             <AppToastBridge />
