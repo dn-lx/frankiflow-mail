@@ -42,7 +42,7 @@
 }
 
 /* Empty and error states sit in the optical centre of the pane, not glued to the header. */
-.scroller > :not(.rows, .skeletons, .trashNotice) {
+.scroller > :not(.rows, .skeletons, .trashNotice, [data-part="notify-banner"]) {
   margin-block: auto;
 }
 

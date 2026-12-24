@@ -19,6 +19,7 @@ import type { Folder, Label, ThreadSummary } from "@/lib/backend/types";
 import { showsRecipients, type OwnIdentity } from "@/lib/mail/threads";
 import { matchesListFilter, type ListFilter } from "@/components/shell/view";
 import { canEmptyFolder } from "./logic";
+import { NotificationBanner } from "./notification-banner";
 import { recipientsFor } from "./recipients";
 import { ThreadListBody } from "./thread-list-body";
 import { DeleteForeverDialog, EmptyFolderDialog } from "./thread-list-dialogs";
@@ -87,7 +88,7 @@ export function ThreadList({
   onFilterChange,
   onClearFilter,
 }: ThreadListProps) {
-  const { backend, settings, t, lang } = useApp();
+  const { backend, session, settings, t, lang } = useApp();
   const mode = backend.mode;
   const fallbackId = useId();
   const listId = id ?? fallbackId;
@@ -232,6 +233,9 @@ export function ThreadList({
         </nav>
       )}
       <div ref={scrollerRef} className={styles.scroller} data-list-scroller="">
+        {mode === "live" && session && folder === "inbox" && !labelId && !search && (
+          <NotificationBanner key={session.userId} userId={session.userId} />
+        )}
         {showEmptyFolder && folder === "trash" && (
           <div className={styles.trashNotice}>
             <span>{t("list.trashNotice")}</span>

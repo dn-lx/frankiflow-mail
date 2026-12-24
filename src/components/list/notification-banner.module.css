@@ -1,0 +1,43 @@
+/* Inbox banner "Turn on notifications": scrolls away with the list, like the trash notice. */
+.banner {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--row-x);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-accent-subtle);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  color: var(--color-accent-text);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.text,
+.error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+/* Lines the cross up with the first line of text without making the banner taller. */
+.close {
+  margin-block: calc(-1 * var(--space-2));
+  margin-inline-end: calc(-1 * var(--space-2));
+}

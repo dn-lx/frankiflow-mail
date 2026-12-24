@@ -12,6 +12,12 @@ registerStrings({
   'list.labelFilter': { de: 'Nach Label filtern', en: 'Filter by label' },
   'list.labelAll': { de: 'Alle', en: 'All' },
   'list.end': { de: 'Keine weiteren E-Mails', en: 'No more messages' },
+  'list.notify.label': { de: 'Benachrichtigungen', en: 'Notifications' },
+  'list.notify.text': {
+    de: 'Erhalte eine Mitteilung auf diesem Gerät, wenn neue E-Mails eintreffen.',
+    en: 'Get a notification on this device when new email arrives.',
+  },
+  'list.notify.dismiss': { de: 'Hinweis ausblenden', en: 'Dismiss' },
   'list.refresh': { de: 'Aktualisieren', en: 'Refresh' },
   'list.refreshed': { de: 'Liste aktualisiert', en: 'List refreshed' },
   'list.errorTitle': { de: 'E-Mails konnten nicht geladen werden', en: 'Messages could not be loaded' },
